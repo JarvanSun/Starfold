@@ -50,9 +50,10 @@ request.
 - The streaming login returns `gsToken`, `durationInSeconds` (usually 14400; expiry = receipt +
   duration), `market` and `offeringSettings.regions[]` (`name`, `baseUri`, `isDefault`). Use the
   `isDefault` region, else the first.
-- 403 `OfferingAccessDenied`: the account cannot use that offering. Cloud tries `xgpuweb`, then
-  `xgpuwebf2p`, and remembers the one that works in `StoredAccount.cloudOffering`, forgetting it
-  when it fails. None working → `XboxAccountError.cloudGamingUnavailable`.
+- 403 `OfferingAccessDenied`: the account cannot use that offering. Cloud tries the offering
+  remembered in `StoredAccount.cloudOffering`, then the other one (`xgpuweb` first when none is
+  remembered), remembers the one that works and forgets it when both fail. None working →
+  `XboxAccountError.cloudGamingUnavailable`.
 - Reuse a token while more than 60 s remain. The refresh token rotates, so concurrent callers
   share one refresh.
 - `StoredAccount` is JSON in the Keychain under `account.<xuid>`. Only its MSA token is essential;

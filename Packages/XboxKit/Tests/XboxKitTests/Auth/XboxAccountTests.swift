@@ -41,6 +41,30 @@ struct XboxAccountTests {
     }
 
     @Test
+    func cloudStreamingTokenWhenRememberedGamePassIsDeniedThenFallsBackToFreeToPlayAtOnce()
+        async throws
+    {
+        // Given
+        let server = XboxServerStub()
+        let clock = ClockStub()
+        server.on(.userAuthentication, json: .dummyXboxTokenResponse(token: "user"))
+        server.on(.securityTokenAuthorization, json: .dummyXboxTokenResponse(token: "gssv"))
+        server.on(.cloudLogin, json: .dummyStreamingLoginResponse(token: "gamepass"))
+        server.on(.cloudLogin, status: 403, json: .dummyOfferingAccessDenied)
+        server.on(.freeToPlayCloudLogin, json: .dummyStreamingLoginResponse(token: "f2p"))
+        let (account, _) = try makeAccount(server: server, clock: clock)
+        _ = try await account.cloudStreamingToken()
+        clock.advance(5 * 3600)
+
+        // When
+        let renewed = try await account.cloudStreamingToken()
+
+        // Then
+        #expect(renewed.offering == .cloudFreeToPlay)
+        #expect(await account.isFreeToPlayCloud)
+    }
+
+    @Test
     func homeStreamingTokenWhenCloseToExpiryThenFetchesAgain() async throws {
         // Given
         let server = XboxServerStub()

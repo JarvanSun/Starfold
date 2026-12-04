@@ -39,6 +39,10 @@ extension String {
         """
     }
 
+    static var dummyOfferingAccessDenied: String {
+        #"{"code":"OfferingAccessDenied","statusCode":403}"#
+    }
+
     static func dummySessionState(
         _ state: String,
         code: String? = nil,

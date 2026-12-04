@@ -249,6 +249,7 @@ public actor XboxAccount {
     }
 
     private var cloudOfferingCandidates: [StreamingOffering] {
-        storedAccount.cloudOffering.map { [$0] } ?? [.cloud, .cloudFreeToPlay]
+        storedAccount.cloudOffering == .cloudFreeToPlay
+            ? [.cloudFreeToPlay, .cloud] : [.cloud, .cloudFreeToPlay]
     }
 }
