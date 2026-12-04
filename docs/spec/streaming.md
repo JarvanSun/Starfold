@@ -363,7 +363,9 @@ it is loaded, and resolve the layout again after each `patchstate`.
 
 The description is `<code>: <message>` for `GSSVSessionError.failed`, `Timed out waiting for
 <resource>` for a timeout, and `HTTP <status> <body code>` (or `HTTP <status>`) for an
-`XboxHTTPError`.
+`XboxHTTPError`. A peer that never connects gives `Timed out waiting for the connection`
+(`StreamError.connectionTimedOut`) or `WebRTC: ICE failed`; other `StreamError.webRTC` failures
+give `WebRTC: <detail>`.
 
 ## Errors
 
