@@ -18,6 +18,8 @@ In XboxKit.
   launch and whenever its token is renewed, because an account that bought Game Pass otherwise
   stayed on free-to-play until it signed out. That costs one login request each time, only for
   free-to-play accounts; the library still takes cloud access from the playable titles.
+- **XboxAccount**: A cloud client renews only the offering it was made with, because its region
+  and any session it started came from that offering's login.
 - **URL**: `init(upgradingXboxImageToHTTPS:)` moves `http://images-eds.xboxlive.com` gamerpics to
   `images-eds-ssl.xboxlive.com`, because App Transport Security blocks HTTP.
 - **XboxLiveClient**: Presence lists the dashboard (title 750323071) like a game, so it is

@@ -43,6 +43,13 @@ extension String {
         #"{"code":"OfferingAccessDenied","statusCode":403}"#
     }
 
+    static func dummyStreamingLoginResponseWithoutRegions(token: String) -> String {
+        """
+        {"offeringSettings":{"allowRegionSelection":false,"regions":[]},
+         "market":"GB","gsToken":"\(token)","tokenType":"bearer","durationInSeconds":14400}
+        """
+    }
+
     static func dummySessionState(
         _ state: String,
         code: String? = nil,

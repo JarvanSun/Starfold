@@ -54,8 +54,9 @@ request.
   remembered in `StoredAccount.cloudOffering`, then the other one (`xgpuweb` first when none is
   remembered), remembers the one that works and forgets it when both fail. A remembered
   `xgpuwebf2p` asks for `xgpuweb` again on the account's first cloud request after launch and
-  whenever its token needs renewing; any failure there keeps `xgpuwebf2p`. None working →
-  `XboxAccountError.cloudGamingUnavailable`.
+  whenever its token needs renewing; a failure there, or a reply without a region, keeps
+  `xgpuwebf2p`. None working → `XboxAccountError.cloudGamingUnavailable`.
+- A cloud client renews only the offering it was made with.
 - Reuse a token while more than 60 s remain. The refresh token rotates, so concurrent callers
   share one refresh.
 - `StoredAccount` is JSON in the Keychain under `account.<xuid>`. Only its MSA token is essential;

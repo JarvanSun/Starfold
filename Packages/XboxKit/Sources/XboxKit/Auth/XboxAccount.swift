@@ -140,7 +140,7 @@ public actor XboxAccount {
                 await invalidateStreamingToken(offering)
             }
 
-            return try await cloudStreamingToken().token
+            return try await streamingToken(offering).token
         }
     }
 
@@ -214,15 +214,21 @@ public actor XboxAccount {
     }
 
     func cloudStreamingToken() async throws -> StreamingToken {
-        if shouldRecheckGamePass, let token = try? await streamingToken(.cloud) {
+        let isRecheckingGamePass = shouldRecheckGamePass
+
+        if isRecheckingGamePass, let token = try? await streamingToken(.cloud),
+            token.defaultRegion != nil
+        {
             rememberCloudOffering(.cloud)
 
             return token
         }
 
         var lastError: Error = XboxAccountError.cloudGamingUnavailable
+        let candidates: [StreamingOffering] =
+            isRecheckingGamePass ? [.cloudFreeToPlay] : cloudOfferingCandidates
 
-        for offering in cloudOfferingCandidates {
+        for offering in candidates {
             do {
                 let token = try await streamingToken(offering)
 
