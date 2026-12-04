@@ -52,7 +52,9 @@ request.
   `isDefault` region, else the first.
 - 403 `OfferingAccessDenied`: the account cannot use that offering. Cloud tries the offering
   remembered in `StoredAccount.cloudOffering`, then the other one (`xgpuweb` first when none is
-  remembered), remembers the one that works and forgets it when both fail. None working →
+  remembered), remembers the one that works and forgets it when both fail. A remembered
+  `xgpuwebf2p` asks for `xgpuweb` again on the account's first cloud request after launch and
+  whenever its token needs renewing; any failure there keeps `xgpuwebf2p`. None working →
   `XboxAccountError.cloudGamingUnavailable`.
 - Reuse a token while more than 60 s remain. The refresh token rotates, so concurrent callers
   share one refresh.

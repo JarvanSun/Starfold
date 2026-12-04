@@ -14,6 +14,10 @@ In XboxKit.
   URLSession retries only idempotent requests, and these are POSTs.
 - **KeychainStore**: The Mac uses its sandboxed login keychain; the data-protection keychain needs
   a provisioned keychain-access-groups entitlement (else errSecMissingEntitlement, -34018).
+- **XboxAccount**: A remembered free-to-play cloud offering asks for Game Pass again once per
+  launch and whenever its token is renewed, because an account that bought Game Pass otherwise
+  stayed on free-to-play until it signed out. That costs one login request each time, only for
+  free-to-play accounts; the library still takes cloud access from the playable titles.
 - **URL**: `init(upgradingXboxImageToHTTPS:)` moves `http://images-eds.xboxlive.com` gamerpics to
   `images-eds-ssl.xboxlive.com`, because App Transport Security blocks HTTP.
 - **XboxLiveClient**: Presence lists the dashboard (title 750323071) like a game, so it is

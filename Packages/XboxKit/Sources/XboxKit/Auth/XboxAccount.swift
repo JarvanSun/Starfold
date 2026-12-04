@@ -23,6 +23,7 @@ public actor XboxAccount {
     private var storedAccount: StoredAccount
     private var userToken: XboxToken?
     private var refreshTask: Task<MicrosoftAccountToken, Error>?
+    private var hasConfirmedCloudOffering = false
 
     public var gamertag: String {
         storedAccount.gamertag
@@ -213,6 +214,12 @@ public actor XboxAccount {
     }
 
     func cloudStreamingToken() async throws -> StreamingToken {
+        if shouldRecheckGamePass, let token = try? await streamingToken(.cloud) {
+            rememberCloudOffering(.cloud)
+
+            return token
+        }
+
         var lastError: Error = XboxAccountError.cloudGamingUnavailable
 
         for offering in cloudOfferingCandidates {
@@ -232,7 +239,17 @@ public actor XboxAccount {
         throw lastError is XboxHTTPError ? XboxAccountError.cloudGamingUnavailable : lastError
     }
 
+    private var shouldRecheckGamePass: Bool {
+        guard storedAccount.cloudOffering == .cloudFreeToPlay else { return false }
+
+        let freeToPlayToken = storedAccount.streamingTokens[.cloudFreeToPlay]
+        let isFreeToPlayTokenValid = freeToPlayToken?.isValid(at: now()) == true
+        return !hasConfirmedCloudOffering || !isFreeToPlayTokenValid
+    }
+
     private func rememberCloudOffering(_ offering: StreamingOffering) {
+        hasConfirmedCloudOffering = true
+
         if storedAccount.cloudOffering != offering {
             storedAccount.cloudOffering = offering
 
