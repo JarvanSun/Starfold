@@ -180,6 +180,8 @@ In StarfoldShared.
   line, so its height does not change.
 - **LiveCloudLibraryService**: Cloud access comes from the playable titles, because the Game Pass
   offering also answers for lapsed or lower-tier accounts.
+- **GameDetailViewModel**: A title's mouse-and-keyboard support (`MKB`) gets no input badge,
+  because Starfold sends no mouse or keyboard input; the keyboard only plays as a controller.
 - **LibraryCache**: The saved library is only a cache; last frames stay on the device, because
   they can show private messages.
 - **LiveAccountService**: It keeps each `XboxAccount` by xuid, because that actor holds the cached

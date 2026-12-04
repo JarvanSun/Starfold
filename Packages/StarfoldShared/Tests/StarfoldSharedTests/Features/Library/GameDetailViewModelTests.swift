@@ -47,7 +47,7 @@ struct GameDetailViewModelTests {
         let controllerOnly = makeDetail(game: .dummyZetaQuest)
 
         // Then
-        #expect(everyInput.inputs == [.controller, .mouseAndKeyboard, .touch])
+        #expect(everyInput.inputs == [.controller, .touch])
         #expect(controllerOnly.inputs == [.controller])
     }
 
