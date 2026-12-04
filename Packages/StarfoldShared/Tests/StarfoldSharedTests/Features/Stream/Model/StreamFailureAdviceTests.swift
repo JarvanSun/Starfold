@@ -12,6 +12,9 @@ import Testing
 
 @MainActor
 struct StreamFailureAdviceTests {
+    let livingRoom: StreamTarget = .console(id: "X", name: "Living room")
+    let starfall: StreamTarget = .cloud(titleID: "STARFALL", name: "Starfall")
+
     @Test(arguments: [
         ("WNSError: WaitingForServerToRegister", StreamFailureAdvice.consoleOffline),
         ("The user has disabled streaming on this console", .remotePlayOff),
@@ -19,37 +22,64 @@ struct StreamFailureAdviceTests {
             "CommandProxyError: xHome : NotFound : NotFound : State ServerStartStreamingV2CommandSent",
             .consoleStillClosingLastStream
         ),
-        ("Timed out waiting for state", .consoleNotAnswering),
         (
             #"HTTP 409 from weu.core.gssv-play-prod.xboxlive.com: {"code":"DuplicateSessionRequest","statusCode":409}"#,
             .gameStillStarting
         ),
-        ("HTTP 400", .needsGamePass),
+        (
+            "WebRTC: Could not create the peer connection",
+            .unrecognized("WebRTC: Could not create the peer connection")
+        ),
         ("SomethingNew", .unrecognized("SomethingNew")),
     ])
     func initWhenHostSendsMessageThenPicksMatchingAdvice(
         message: String,
         expected: StreamFailureAdvice
     ) {
-        #expect(StreamFailureAdvice(hostMessage: message) == expected)
+        #expect(StreamFailureAdvice(hostMessage: message, target: livingRoom) == expected)
+    }
+
+    @Test(arguments: [
+        (
+            "Timed out waiting for state",
+            StreamFailureAdvice.consoleNotAnswering,
+            StreamFailureAdvice.cloudNotReady
+        ),
+        ("HTTP 400", .unrecognized("HTTP 400"), .needsGamePass),
+        ("Timed out waiting for the connection", .consoleConnectionFailed, .cloudConnectionFailed),
+        ("WebRTC: ICE failed", .consoleConnectionFailed, .cloudConnectionFailed),
+    ])
+    func initWhenTheTargetMattersThenAdvisesConsoleAndCloudApart(
+        message: String,
+        console: StreamFailureAdvice,
+        cloud: StreamFailureAdvice
+    ) {
+        #expect(StreamFailureAdvice(hostMessage: message, target: livingRoom) == console)
+        #expect(StreamFailureAdvice(hostMessage: message, target: starfall) == cloud)
     }
 
     @Test
     func initFromEndReasonWhenFailedThenReadsTheHostMessage() {
         #expect(
-            StreamFailureAdvice(endReason: .failed("WaitingForServerToRegister")) == .consoleOffline
+            StreamFailureAdvice(
+                endReason: .failed("WaitingForServerToRegister"),
+                target: livingRoom
+            )
+                == .consoleOffline
         )
     }
 
     @Test
     func initFromEndReasonWhenTheConnectionWasLostThenAdvisesCheckingTheNetwork() {
-        #expect(StreamFailureAdvice(endReason: .connectionLost) == .networkDropped)
+        #expect(
+            StreamFailureAdvice(endReason: .connectionLost, target: livingRoom) == .networkDropped
+        )
     }
 
     @Test
     func initFromEndReasonWhenTheStreamSimplyEndedThenHasNoAdvice() {
-        #expect(StreamFailureAdvice(endReason: .userStopped) == nil)
-        #expect(StreamFailureAdvice(endReason: .leftApp) == nil)
-        #expect(StreamFailureAdvice(endReason: .hostEnded) == nil)
+        #expect(StreamFailureAdvice(endReason: .userStopped, target: livingRoom) == nil)
+        #expect(StreamFailureAdvice(endReason: .leftApp, target: livingRoom) == nil)
+        #expect(StreamFailureAdvice(endReason: .hostEnded, target: livingRoom) == nil)
     }
 }

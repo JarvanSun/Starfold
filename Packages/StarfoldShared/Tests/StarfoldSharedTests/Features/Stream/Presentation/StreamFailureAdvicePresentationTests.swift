@@ -30,8 +30,11 @@ struct StreamFailureAdvicePresentationTests {
             .remotePlayOff,
             .consoleStillClosingLastStream,
             .consoleNotAnswering,
+            .cloudNotReady,
             .gameStillStarting,
             .needsGamePass,
+            .consoleConnectionFailed,
+            .cloudConnectionFailed,
             .networkDropped,
         ]
 
