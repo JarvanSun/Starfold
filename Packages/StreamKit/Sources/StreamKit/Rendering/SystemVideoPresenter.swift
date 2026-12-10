@@ -69,23 +69,35 @@ public final class SystemVideoPresenter: @unchecked Sendable {
     }
 
     func enqueue(_ pixelBuffer: CVPixelBuffer, timing: DecodedFrameTiming) -> CFTimeInterval {
-        let presentAt = presentationTime(of: timing)
+        let presentAt = realFrameTiming(timing).presentation
+
+        return enqueue(pixelBuffer, at: presentAt) ? presentAt : timing.arrival
+    }
+
+    func enqueue(_ pixelBuffer: CVPixelBuffer, at presentAt: CFTimeInterval) -> Bool {
         guard let sample = sampleBuffer(for: pixelBuffer, presentAt: presentAt) else {
-            return timing.arrival
+            return false
         }
 
         flushIfFailed()
 
         videoRenderer.enqueue(sample)
 
-        return presentAt
+        return true
     }
 
-    private func presentationTime(of timing: DecodedFrameTiming) -> CFTimeInterval {
-        let paced = lock.withLock {
-            $0.pacer?.presentationTime(arrival: timing.arrival, rtp: timing.rtpTimestamp)
+    func realFrameTiming(
+        _ timing: DecodedFrameTiming
+    ) -> (presentation: CFTimeInterval, pacingDelay: CFTimeInterval) {
+        lock.withLock {
+            let presentation =
+                $0.pacer?.presentationTime(
+                    arrival: timing.arrival,
+                    rtp: timing.rtpTimestamp
+                ) ?? timing.arrival
+
+            return (presentation, $0.pacer?.delay ?? 0)
         }
-        return paced ?? timing.arrival
     }
 
     private func sampleBuffer(for pixelBuffer: CVPixelBuffer, presentAt: Double) -> CMSampleBuffer?

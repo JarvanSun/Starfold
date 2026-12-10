@@ -1,0 +1,368 @@
+//
+//  FrameGenerationPlayback.swift
+//  StreamKit
+//
+//  Created on 2026/12/10.
+//
+
+#if os(macOS)
+import CoreVideo
+import Foundation
+import QuartzCore
+import os
+
+final class FrameGenerationPlayback: @unchecked Sendable {
+    struct Counters: Sendable {
+        var real = 0
+        var generated = 0
+        var missed = 0
+        var addedDelayMs = 0.0
+        var outputIntervalMs = 0.0
+        var inputIntervalMs = 0.0
+        var lumaDifference = 0.0
+        var pixelFormat: OSType = 0
+        fileprivate var recentGenerated: [CFTimeInterval] = []
+    }
+
+    private struct Control {
+        var isEnabled = false
+        var revision = 0
+    }
+
+    private struct Picture {
+        let frame: DecodedFrame
+        let luma: [UInt8]
+        let presentAt: CFTimeInterval
+    }
+
+    private struct Repeat {
+        let reference: DecodedFrame
+        let buffer: CVPixelBuffer
+        let presentAt: CFTimeInterval
+    }
+
+    private let presenter: SystemVideoPresenter
+    private let queue: DispatchQueue
+    private let interpolator: any FrameInterpolating
+    private let enqueueSample: @Sendable (CVPixelBuffer, CFTimeInterval) -> Bool
+    private let control = OSAllocatedUnfairLock(initialState: Control())
+    private let counters = OSAllocatedUnfairLock(initialState: Counters())
+
+    // All playback history and sample enqueues belong to the render queue.
+    private var cadence = FrameGenerationCadence()
+    private var activeRevision = 0
+    private var lastPicture: Picture?
+    private var format: FrameInterpolator.Format?
+    private var pendingRepeat: Repeat?
+    private var repeatID = 0
+    private var addedDelay = 0.0
+    private var lastEligibleArrival: CFTimeInterval?
+    private var consecutiveMisses = 0
+    private var retryAt: CFTimeInterval?
+    private var lastPresentation: CFTimeInterval?
+    private var lastEnqueuedAt: CFTimeInterval?
+    private let enqueueLead = 0.002
+
+    init(
+        presenter: SystemVideoPresenter,
+        queue: DispatchQueue,
+        interpolator: any FrameInterpolating,
+        enqueueSample: (@Sendable (CVPixelBuffer, CFTimeInterval) -> Bool)? = nil
+    ) {
+        self.presenter = presenter
+        self.queue = queue
+        self.interpolator = interpolator
+        self.enqueueSample = enqueueSample ?? { presenter.enqueue($0, at: $1) }
+    }
+
+    func setEnabled(_ isEnabled: Bool) {
+        control.withLock {
+            guard $0.isEnabled != isEnabled else { return }
+
+            $0.isEnabled = isEnabled
+            $0.revision += 1
+            counters.withLock { $0 = Counters() }
+        }
+    }
+
+    func takeCounters() -> Counters {
+        counters.withLock {
+            defer {
+                $0.real = 0
+                $0.generated = 0
+                $0.missed = 0
+            }
+
+            return $0
+        }
+    }
+
+    var generatedFramesPerSecond: Double {
+        let since = CACurrentMediaTime() - 1
+
+        return counters.withLock { Double($0.recentGenerated.count { $0 > since }) }
+    }
+
+    func reset() {
+        pendingRepeat = nil
+        resetHistory()
+        format = nil
+        addedDelay = 0
+        lastEligibleArrival = nil
+        resetBackoff()
+        lastPresentation = nil
+        lastEnqueuedAt = nil
+        counters.withLock { $0 = Counters() }
+    }
+
+    func noteQueueDrop() {
+        submitPendingRepeat()
+        resetHistory()
+    }
+
+    func present(
+        _ frame: DecodedFrame,
+        output: CVPixelBuffer,
+        enhancement: EnhancementRequest?,
+        ready: DecodedFrameTiming
+    ) -> CFTimeInterval {
+        let setting = control.withLock { $0 }
+        if activeRevision != setting.revision {
+            submitPendingRepeat()
+            resetHistory()
+            lastEligibleArrival = nil
+            resetBackoff()
+            activeRevision = setting.revision
+        }
+
+        let timing = presenter.realFrameTiming(ready)
+        let format = setting.isEnabled ? FrameInterpolator.Format(frame.pixelBuffer) : nil
+        if self.format != format {
+            submitPendingRepeat()
+            resetHistory()
+            resetBackoff()
+            self.format = format
+        }
+
+        guard let format, let luma = lumaSamples(frame.pixelBuffer) else {
+            submitPendingRepeat()
+            resetHistory()
+            lastEligibleArrival = nil
+            let at = presentationTime(timing.presentation, extraDelay: 0)
+            submitOriginal(output, at: at)
+            if setting.isEnabled {
+                counters.withLock {
+                    $0.pixelFormat = CVPixelBufferGetPixelFormatType(frame.pixelBuffer)
+                    $0.addedDelayMs = addedDelay * 1000
+                }
+            }
+
+            return at
+        }
+
+        let previous = lastPicture
+        let difference = previous.map { meanDifference($0.luma, luma) }
+        let action = cadence.observe(timestamp: frame.timing.rtpTimestamp, difference: difference)
+        let isBackingOff = retryAt.map { ready.arrival < $0 } ?? false
+        let isReady = !isBackingOff && interpolator.prepare(format)
+        let delay: Double
+        if isReady, action != .original {
+            // At 30 FPS the midpoint is already 16.7 ms old when its second source arrives.
+            lastEligibleArrival = ready.arrival
+            delay = min(0.032, max(0, 0.040 - timing.pacingDelay))
+        } else if !isBackingOff, let lastEligibleArrival, ready.arrival - lastEligibleArrival < 1 {
+            delay = addedDelay
+        } else {
+            consecutiveMisses = 0
+            delay = 0
+        }
+        let at = presentationTime(timing.presentation, extraDelay: delay)
+        lastPicture = Picture(frame: frame, luma: luma, presentAt: at)
+        counters.withLock {
+            $0.pixelFormat = format.pixelFormat
+            $0.addedDelayMs = addedDelay * 1000
+            $0.lumaDifference = difference ?? 0
+            $0.inputIntervalMs =
+                previous.map {
+                    Double(frame.timing.rtpTimestamp &- $0.frame.timing.rtpTimestamp) / 90
+                } ?? 0
+        }
+
+        if isReady, let previous {
+            switch action {
+            case .holdRepeat:
+                submitPendingRepeat()
+                holdRepeat(Repeat(reference: previous.frame, buffer: output, presentAt: at))
+
+                return at
+            case .replaceRepeat:
+                if let repeated = pendingRepeat {
+                    pendingRepeat = nil
+                    if !submitMidpoint(
+                        previous: repeated.reference,
+                        current: frame,
+                        at: repeated.presentAt,
+                        enhancement: enhancement
+                    ) {
+                        submitOriginal(repeated.buffer, at: repeated.presentAt)
+                    }
+                }
+            case .thirtyFPS(hasMotion: true):
+                let midpoint = previous.presentAt + (at - previous.presentAt) / 2
+                _ = submitMidpoint(
+                    previous: previous.frame,
+                    current: frame,
+                    at: midpoint,
+                    enhancement: enhancement
+                )
+            case .original, .thirtyFPS(hasMotion: false):
+                break
+            }
+        }
+
+        submitPendingRepeat()
+        submitOriginal(output, at: at)
+
+        return at
+    }
+
+    private func presentationTime(_ base: CFTimeInterval, extraDelay: Double) -> CFTimeInterval {
+        // When cadence is lost or the setting is turned off, shed at most 8 ms per picture.
+        addedDelay = max(extraDelay, addedDelay - 0.008)
+        let at = max(base + addedDelay, lastPresentation.map { $0 + 0.001 } ?? base)
+        lastPresentation = at
+
+        return at
+    }
+
+    private func holdRepeat(_ sample: Repeat) {
+        let timeLeft = sample.presentAt - enqueueLead - CACurrentMediaTime()
+        guard timeLeft > 0 else {
+            recordMiss(at: sample.presentAt)
+            submitOriginal(sample.buffer, at: sample.presentAt)
+
+            return
+        }
+
+        pendingRepeat = sample
+        repeatID += 1
+        let id = repeatID
+        let presentAt = sample.presentAt
+        queue.asyncAfter(deadline: .now() + timeLeft) { [weak self] in
+            guard let self, repeatID == id, pendingRepeat != nil else { return }
+
+            recordMiss(at: presentAt)
+            submitPendingRepeat()
+        }
+    }
+
+    private func submitPendingRepeat() {
+        guard let sample = pendingRepeat else { return }
+
+        pendingRepeat = nil
+        submitOriginal(sample.buffer, at: sample.presentAt)
+    }
+
+    private func submitOriginal(_ buffer: CVPixelBuffer, at: CFTimeInterval) {
+        _ = enqueue(buffer, at: at, isGenerated: false)
+    }
+
+    private func submitMidpoint(
+        previous: DecodedFrame,
+        current: DecodedFrame,
+        at: CFTimeInterval,
+        enhancement: EnhancementRequest?
+    ) -> Bool {
+        let deadline = min(at - enqueueLead, CACurrentMediaTime() + 0.020)
+        let output = interpolator.generate(
+            previous: previous,
+            current: current,
+            enhancement: enhancement,
+            deadline: deadline
+        )
+        guard let output,
+            control.withLock({
+                $0.revision == activeRevision
+                    && enqueue(output.pixelBuffer, at: at, isGenerated: true)
+            })
+        else {
+            recordMiss(at: current.timing.arrival)
+
+            return false
+        }
+
+        consecutiveMisses = 0
+        return true
+    }
+
+    private func recordMiss(at time: CFTimeInterval) {
+        counters.withLock { $0.missed += 1 }
+        consecutiveMisses += 1
+        guard consecutiveMisses == 6 else { return }
+
+        lastEligibleArrival = nil
+        retryAt = time + 5
+        consecutiveMisses = 0
+    }
+
+    private func resetBackoff() {
+        retryAt = nil
+        consecutiveMisses = 0
+    }
+
+    private func enqueue(_ buffer: CVPixelBuffer, at: CFTimeInterval, isGenerated: Bool) -> Bool {
+        guard enqueueSample(buffer, at) else { return false }
+
+        let interval = lastEnqueuedAt.map { (at - $0) * 1000 } ?? 0
+        lastEnqueuedAt = at
+        counters.withLock {
+            $0.outputIntervalMs = interval
+            if isGenerated {
+                let now = CACurrentMediaTime()
+                $0.generated += 1
+                $0.recentGenerated.removeAll { $0 <= now - 1 }
+                $0.recentGenerated.append(now)
+            } else {
+                $0.real += 1
+            }
+        }
+
+        return true
+    }
+
+    private func resetHistory() {
+        lastPicture = nil
+        cadence = FrameGenerationCadence()
+    }
+
+    private func lumaSamples(_ buffer: CVPixelBuffer) -> [UInt8]? {
+        guard CVPixelBufferLockBaseAddress(buffer, .readOnly) == kCVReturnSuccess else {
+            return nil
+        }
+
+        defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
+        guard let address = CVPixelBufferGetBaseAddressOfPlane(buffer, 0) else { return nil }
+
+        let grid = 32
+        let width = CVPixelBufferGetWidthOfPlane(buffer, 0)
+        let height = CVPixelBufferGetHeightOfPlane(buffer, 0)
+        let stride = CVPixelBufferGetBytesPerRowOfPlane(buffer, 0)
+        let luma = address.assumingMemoryBound(to: UInt8.self)
+        var samples: [UInt8] = []
+        samples.reserveCapacity(grid * grid)
+        for row in 0..<grid {
+            let offset = (row * height + height / 2) / grid * stride
+            for column in 0..<grid {
+                samples.append(luma[offset + (column * width + width / 2) / grid])
+            }
+        }
+        return samples
+    }
+
+    private func meanDifference(_ previous: [UInt8], _ current: [UInt8]) -> Double {
+        let sum = zip(previous, current).reduce(0) { $0 + abs(Int($1.0) - Int($1.1)) }
+
+        return Double(sum) / Double(current.count)
+    }
+}
+#endif

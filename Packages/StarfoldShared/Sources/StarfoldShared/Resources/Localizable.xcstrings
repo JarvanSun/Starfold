@@ -1795,6 +1795,24 @@
         }
       }
     },
+    "stream.statistics.row.generatedFrames" : {
+      "comment" : "Statistics row: number of extra frames sent to the display layer per second",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generated frames"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "生成帧"
+          }
+        }
+      }
+    },
     "stream.statistics.row.jitterBuffer" : {
       "comment" : "Stream statistics: row label of the jitter buffer delay",
       "extractionState" : "manual",

@@ -1565,6 +1565,40 @@
         }
       }
     },
+    "settings.picture.frameGeneration.detail" : {
+      "comment" : "Settings, Picture: supported resolution and input-latency tradeoff for interpolating extra frames",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generates extra frames in supported streams up to 1080p. May add input delay."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "为最高 1080p 的受支持串流生成额外画面帧，可能增加输入延迟。"
+          }
+        }
+      }
+    },
+    "settings.picture.frameGeneration.title" : {
+      "comment" : "Settings, Picture: toggle for experimental frame interpolation",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Smooth 30 FPS games (Experimental)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "平滑 30 FPS 游戏画面（实验性）"
+          }
+        }
+      }
+    },
     "settings.picture.pictureMode" : {
       "comment" : "Settings, Picture: picker for fit, fill or scale",
       "localizations" : {

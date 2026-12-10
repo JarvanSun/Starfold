@@ -12,12 +12,17 @@ import Metal
 import QuartzCore
 import os
 
+#if os(macOS)
+import VideoToolbox
+#endif
+
 public final class StreamRenderer: VideoFrameReceiving, @unchecked Sendable {
     private struct PendingState {
         var onFirstFrame: (@Sendable () -> Void)?
 
         var frames: [DecodedFrame] = []
         var isDrainScheduled = false
+        var hadQueueDrop = false
         var enhancements = RenderEnhancements(
             isUpscaling: false,
             sharpening: 0,
@@ -36,6 +41,18 @@ public final class StreamRenderer: VideoFrameReceiving, @unchecked Sendable {
     private let frameEnhancer: FrameEnhancer
     private let queue = DispatchQueue(label: "StreamKit.render", qos: .userInteractive)
     private let lock = OSAllocatedUnfairLock<PendingState>(initialState: PendingState())
+
+    #if os(macOS)
+    private let frameGeneration: FrameGenerationPlayback
+
+    public static let supportsFrameGeneration = VTLowLatencyFrameInterpolationConfiguration
+        .isSupported
+
+    public var generatedFramesPerSecond: Double {
+        frameGeneration.generatedFramesPerSecond
+    }
+
+    #endif
 
     public var upscaledTo: CGSize? {
         lock.withLock { $0.upscaledTo }
@@ -58,6 +75,13 @@ public final class StreamRenderer: VideoFrameReceiving, @unchecked Sendable {
         systemVideoPresenter = SystemVideoPresenter()
         self.keepsLastFrame = keepsLastFrame
         self.frameEnhancer = frameEnhancer
+        #if os(macOS)
+        frameGeneration = FrameGenerationPlayback(
+            presenter: systemVideoPresenter,
+            queue: queue,
+            interpolator: FrameInterpolator(metalDevice: device)
+        )
+        #endif
     }
 
     public func notifyFirstFrame(_ handler: @escaping @Sendable () -> Void) {
@@ -67,6 +91,20 @@ public final class StreamRenderer: VideoFrameReceiving, @unchecked Sendable {
     public func setEnhancements(_ enhancements: RenderEnhancements) {
         lock.withLock { $0.enhancements = enhancements }
     }
+
+    #if os(macOS)
+    public func setFrameGenerationEnabled(_ isEnabled: Bool) {
+        frameGeneration.setEnabled(isEnabled && Self.supportsFrameGeneration)
+    }
+
+    public func logFrameGeneration() {
+        let counters = frameGeneration.takeCounters()
+        let log = Logger(category: .render)
+        log.info(
+            "Frame generation 5s: real \(counters.real), generated \(counters.generated), missed \(counters.missed), extra delay \(counters.addedDelayMs, format: .fixed(precision: 1)) ms, input/output interval \(counters.inputIntervalMs, format: .fixed(precision: 1))/\(counters.outputIntervalMs, format: .fixed(precision: 1)) ms, luma difference \(counters.lumaDifference, format: .fixed(precision: 1)), pixel format \(counters.pixelFormat, format: .hex)"
+        )
+    }
+    #endif
 
     public func setDrawableSize(_ size: CGSize) {
         guard size.width >= 1, size.height >= 1 else { return }
@@ -117,6 +155,7 @@ public final class StreamRenderer: VideoFrameReceiving, @unchecked Sendable {
 
             if state.frames.count > maximumPendingFrames {
                 state.frames.removeFirst()
+                state.hadQueueDrop = true
             }
 
             guard !state.isDrainScheduled else { return false }
@@ -131,14 +170,19 @@ public final class StreamRenderer: VideoFrameReceiving, @unchecked Sendable {
     }
 
     private func drainPending() {
-        while let (frame, enhancements, drawableSize) = nextPendingFrame() {
+        while let (frame, enhancements, drawableSize, hadQueueDrop) = nextPendingFrame() {
             autoreleasepool {
-                present(frame, enhancements: enhancements, drawableSize: drawableSize)
+                present(
+                    frame,
+                    enhancements: enhancements,
+                    drawableSize: drawableSize,
+                    hadQueueDrop: hadQueueDrop
+                )
             }
         }
     }
 
-    private func nextPendingFrame() -> (DecodedFrame, RenderEnhancements, CGSize)? {
+    private func nextPendingFrame() -> (DecodedFrame, RenderEnhancements, CGSize, Bool)? {
         lock.withLock { state in
             guard !state.frames.isEmpty else {
                 state.isDrainScheduled = false
@@ -146,22 +190,36 @@ public final class StreamRenderer: VideoFrameReceiving, @unchecked Sendable {
                 return nil
             }
 
-            return (state.frames.removeFirst(), state.enhancements, state.drawableSize)
+            defer { state.hadQueueDrop = false }
+
+            return (
+                state.frames.removeFirst(), state.enhancements, state.drawableSize,
+                state.hadQueueDrop
+            )
         }
     }
 
     private func present(
         _ frame: DecodedFrame,
         enhancements: RenderEnhancements,
-        drawableSize: CGSize
+        drawableSize: CGSize,
+        hadQueueDrop: Bool
     ) {
-        guard
-            let output = enhanced(
-                frame.pixelBuffer,
-                enhancements: enhancements,
-                drawableSize: drawableSize
-            )
-        else { return }
+        let request = enhancementRequest(enhancements, drawableSize: drawableSize)
+        let output: CVPixelBuffer
+        if let request {
+            guard let enhanced = frameEnhancer.enhance(frame.pixelBuffer, request: request) else {
+                #if os(macOS)
+                lock.withLock { $0.hadQueueDrop = true }
+                #endif
+
+                return
+            }
+
+            output = enhanced
+        } else {
+            output = frame.pixelBuffer
+        }
 
         recordUpscaledSize(of: output, from: frame.pixelBuffer)
 
@@ -169,31 +227,41 @@ public final class StreamRenderer: VideoFrameReceiving, @unchecked Sendable {
             rtpTimestamp: frame.timing.rtpTimestamp,
             arrival: CACurrentMediaTime()
         )
+        #if os(macOS)
+        if hadQueueDrop {
+            frameGeneration.noteQueueDrop()
+        }
+        let shownAt = frameGeneration.present(
+            frame,
+            output: output,
+            enhancement: request,
+            ready: ready
+        )
+        #else
         let shownAt = systemVideoPresenter.enqueue(output, timing: ready)
+        #endif
         recordDisplayLatency((shownAt - frame.timing.arrival) * 1000)
 
         fireFirstFrame()
     }
 
-    private func enhanced(
-        _ pixelBuffer: CVPixelBuffer,
-        enhancements: RenderEnhancements,
+    private func enhancementRequest(
+        _ enhancements: RenderEnhancements,
         drawableSize: CGSize
-    ) -> CVPixelBuffer? {
+    ) -> EnhancementRequest? {
         let isUpscaling = enhancements.isUpscaling && frameEnhancer.supportsUpscaling
         let sharpeningThreshold: Float = 0.001
         let isSharpening = enhancements.sharpening > sharpeningThreshold
         let isEnhancing = isUpscaling || isSharpening || enhancements.isToneMappingHDR
-        guard isEnhancing else { return pixelBuffer }
+        guard isEnhancing else { return nil }
 
-        let request = EnhancementRequest(
+        return EnhancementRequest(
             isUpscaling: isUpscaling,
             sharpening: isSharpening ? enhancements.sharpening : 0,
             fit: enhancements.fit,
             isToneMappingHDR: enhancements.isToneMappingHDR,
             drawableSize: drawableSize
         )
-        return frameEnhancer.enhance(pixelBuffer, request: request)
     }
 
     private func recordUpscaledSize(of output: CVPixelBuffer, from input: CVPixelBuffer) {
@@ -222,9 +290,15 @@ public final class StreamRenderer: VideoFrameReceiving, @unchecked Sendable {
         #if os(visionOS) || os(tvOS)
         systemVideoPresenter.clear()
         #else
-        lock.withLock { $0.frames.removeAll() }
+        lock.withLock {
+            $0.frames.removeAll()
+            $0.hadQueueDrop = false
+        }
 
         queue.async { [self] in
+            #if os(macOS)
+            frameGeneration.reset()
+            #endif
             systemVideoPresenter.clear()
             frameEnhancer.clear()
         }

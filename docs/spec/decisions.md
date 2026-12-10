@@ -114,10 +114,18 @@ In StreamKit.
   touched. A flip hops to the main actor, a sample never does.
 - **KeyboardGamepad**: Key codes are hardware positions (`kVK_*`), so WASD stays under the left
   hand on every layout.
-- **StreamRenderer**: On the Mac and iOS every frame is rendered in order, since dropping burst
-  frames would undo pacing; only a backlog over 6 frames drops the oldest.
+- **StreamRenderer**: On the Mac and iOS decoded frames are handled in order, since dropping burst
+  frames would undo pacing. A backlog over 6 frames drops the oldest. Mac frame generation can
+  replace a repeated picture with a midpoint.
 - **StreamRenderer**: Enhanced frames are paced from when they are ready, so render time counts
   as transit.
+- **FrameGenerationPlayback**: Keep the current buffering across brief cadence breaks so a cut
+  cannot create a fast-then-slow sequence. Six consecutive misses suspend generation for five
+  seconds and let the added buffer drain. A setting change invalidates in-flight midpoints before
+  they reach the display layer.
+- **FrameInterpolator**: On an M4 Pro, processing at the full 1080p resolution missed the midpoint
+  deadline. Process at up to 720p and restore the generated picture to the source dimensions.
+  Wait at most 20 ms for a midpoint and allow at most 32 ms of extra playout delay.
 - **StreamRenderer**: `clear()` empties the video layer on the render queue, after any frame being
   drawn, so that frame cannot reappear.
 - **StreamRenderer**: The kept last frame holds one decoder buffer; the platform decides whether

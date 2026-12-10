@@ -12,6 +12,7 @@ public enum StatisticsRowKind: Hashable, Sendable {
     case dynamicRange
     case lowered
     case frameRate
+    case generatedFrames
     case bitrate
     case network
     case roundTrip

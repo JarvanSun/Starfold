@@ -30,6 +30,9 @@ public final class Preferences {
     var isUpscalingEnabled: Bool {
         didSet { defaults.set(isUpscalingEnabled, for: .upscaling) }
     }
+    var isFrameGenerationEnabled: Bool {
+        didSet { defaults.set(isFrameGenerationEnabled, for: .frameGeneration) }
+    }
     var sharpening: Double {
         didSet { defaults.set(sharpening, for: .sharpening) }
     }
@@ -114,6 +117,7 @@ public final class Preferences {
             ?? factorySettings.cellularQuality
         maxBitrateMbps = defaults.object(for: .maxBitrate) ?? factorySettings.maxBitrateMbps
         isUpscalingEnabled = defaults.object(for: .upscaling) ?? factorySettings.isUpscalingEnabled
+        isFrameGenerationEnabled = defaults.bool(for: .frameGeneration)
         sharpening = defaults.object(for: .sharpening) ?? factorySettings.sharpening
         shouldShowStatistics = defaults.bool(for: .showStatistics)
         gameLanguage = defaults.string(for: .gameLanguage) ?? ""
@@ -191,6 +195,7 @@ private enum PreferenceKey: String {
     case cellularQuality
     case maxBitrate
     case upscaling
+    case frameGeneration
     case sharpening
     case showStatistics
     case gameLanguage

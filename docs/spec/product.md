@@ -87,6 +87,7 @@ endorsed by Microsoft.
 | Cellular quality | 720p | iPhone, iPad with cellular |
 | Maximum bitrate | Automatic | All |
 | MetalFX upscaling | On | Mac |
+| Smooth 30 FPS games (Experimental) | Off | Supported Macs |
 | Sharpening | Low | Mac |
 | Picture Mode | Fit | Mac, Apple TV, iPhone, iPad |
 | HDR tone mapping (only with an HDR screen) | Off | Mac |
@@ -106,6 +107,13 @@ endorsed by Microsoft.
   (Mac). Every other setting applies at once; a Buffer switch keeps queued frames.
 - The stream is at most 1440p; upscaling renders it at the picture's size on screen. HDR tone
   mapping spreads it over the screen's HDR range and says it is not native HDR.
+- Smooth 30 FPS games adds an intermediate picture between distinct game pictures in supported
+  streams up to 1080p, targeting 60 FPS on screen. It can add input delay. Starfold processes
+  generated frames at up to 720p and keeps the original pictures at their full resolution.
+  It leaves native 60 FPS streams alone and shows original pictures when it misses a deadline.
+  After repeated misses it temporarily pauses frame generation and sheds the additional buffer.
+  Statistics shows the frame rate received from Xbox and separately how many generated frames per
+  second were sent to the display layer.
 - Touch haptics: a tap on a touch control and, with no controller, host rumble play on the device.
 
 ### Statistics

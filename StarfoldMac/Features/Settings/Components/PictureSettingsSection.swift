@@ -15,6 +15,14 @@ struct PictureSettingsSection: View {
         Section {
             upscalingToggle
 
+            if settingsViewModel.canGenerateFrames {
+                Toggle(isOn: $settingsViewModel.isFrameGenerationEnabled) {
+                    Text("settings.picture.frameGeneration.title")
+
+                    Text("settings.picture.frameGeneration.detail")
+                }
+            }
+
             sharpeningSlider
 
             if settingsViewModel.canToneMapHDR {
