@@ -7,7 +7,6 @@
 
 public enum GameInput: Identifiable {
     case controller
-    case mouseAndKeyboard
     case touch
 
     public var id: Self {

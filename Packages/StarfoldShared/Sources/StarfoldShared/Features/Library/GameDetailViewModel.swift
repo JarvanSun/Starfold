@@ -47,7 +47,6 @@ public final class GameDetailViewModel {
     public var inputs: [GameInput] {
         [
             .controller,
-            game.title.supportsMouseAndKeyboard ? .mouseAndKeyboard : nil,
             game.title.supportsTouch ? .touch : nil,
         ]
         .compactMap { $0 }
