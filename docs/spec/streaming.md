@@ -363,21 +363,27 @@ it is loaded, and resolve the layout again after each `patchstate`.
 
 The description is `<code>: <message>` for `GSSVSessionError.failed`, `Timed out waiting for
 <resource>` for a timeout, and `HTTP <status> <body code>` (or `HTTP <status>`) for an
-`XboxHTTPError`.
+`XboxHTTPError`. A peer that never connects gives `Timed out waiting for the connection`
+(`StreamError.connectionTimedOut`) or `WebRTC: ICE failed`; other `StreamError.webRTC` failures
+give `WebRTC: <detail>`.
 
 ## Errors
 
-`StreamFailureAdvice(hostMessage:)` turns a failure description into advice (wording in
-[product.md](product.md)). The first match wins; anything unmatched is shown verbatim.
+`StreamFailureAdvice(hostMessage:target:)` turns a failure description into advice for a console
+or cloud stream (wording in [product.md](product.md)). The first match wins; anything unmatched is
+shown verbatim.
 
 | Host error | Meaning | Advice |
 |---|---|---|
 | `Failed`, `WNSError` with `WaitingForServerToRegister` | Console not connected to Xbox servers (updating, signed out, needs a power cycle) | Console not registered |
 | Message contains `disabled streaming` (any case) | Remote features off | Streaming disabled |
 | `ServerStartStreaming…` with `NotFound` | Started again right after the last stream ended | Start not found right after a stream |
-| `Timed out waiting for state` | Console not ready within 90 s | Timed out waiting for the console |
+| `Timed out waiting for state` on a console | Console not ready within 90 s | Timed out waiting for the console |
+| `Timed out waiting for state` in the cloud | No game ready within 15 minutes | Cloud gaming couldn't start the game in time |
 | HTTP 409 `DuplicateSessionRequest` | A second `/play` for the same user and title while the first provisions | Duplicate session |
-| HTTP 400 on `/play` | No Game Pass or ownership for a cloud title | HTTP 400 when starting |
+| HTTP 400 on `/play` in the cloud (a console's is shown verbatim) | No Game Pass or ownership for a cloud title | HTTP 400 when starting |
+| `Timed out waiting for the connection` or `WebRTC: ICE failed` on a console | The peer never connected: a VPN, or away from home a router or firewall blocking UDP | Couldn't connect to the console |
+| The same in the cloud | The peer never connected: a VPN or a firewall blocking UDP | Couldn't connect to cloud gaming |
 | `.connectionLost` (the peer failed mid-stream) | The network dropped | Network dropped |
 | `XboxAccountError.signInRequired` | Refresh token rejected | Sign-in no longer valid; the app also asks to sign in again |
 | `XboxAccountError.cloudGamingUnavailable` | Neither cloud offering available | The library shows cloud gaming as unavailable |

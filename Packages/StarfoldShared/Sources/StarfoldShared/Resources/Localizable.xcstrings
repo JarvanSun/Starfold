@@ -913,6 +913,60 @@
         }
       }
     },
+    "stream.advice.cloudConnectionFailed" : {
+      "comment" : "Stream error when the connection to a cloud game never comes up once the game is ready",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t connect to Xbox Cloud Gaming. Turn off any VPN, then try again. A firewall, like at work or school, may block cloud gaming."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法连接到 Xbox 云游戏。请关闭 VPN 后重试。防火墙（例如公司或学校的网络）可能会阻止云游戏。"
+          }
+        }
+      }
+    },
+    "stream.advice.cloudNotReady" : {
+      "comment" : "Stream error when Xbox Cloud Gaming does not get a cloud game ready in time",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xbox Cloud Gaming couldn’t start the game in time. Try again in a few minutes."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xbox 云游戏未能及时启动这款游戏。请几分钟后重试。"
+          }
+        }
+      }
+    },
+    "stream.advice.consoleConnectionFailed" : {
+      "comment" : "Stream error when the connection to a console never comes up once the console has accepted the stream",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t connect to your console. Turn off any VPN, then try again. Away from home, a router or firewall may block remote play."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法连接到主机。请关闭 VPN 后重试。不在家时，路由器或防火墙可能会阻止远程游玩。"
+          }
+        }
+      }
+    },
     "stream.advice.consoleNotAnswering" : {
       "comment" : "Stream error when a console never becomes ready for a stream",
       "extractionState" : "manual",

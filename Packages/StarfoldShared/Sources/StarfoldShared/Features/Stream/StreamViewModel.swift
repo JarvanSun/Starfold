@@ -77,7 +77,7 @@ public final class StreamViewModel {
 
     public var status: StreamStatus {
         switch phase {
-        case .ended(let reason): .ended(reason, advice: .init(endReason: reason))
+        case .ended(let reason): .ended(reason, advice: .init(endReason: reason, target: target))
         case .queued(let wait): .queued(estimatedWait: wait.map(queueEstimate(_:)))
         case .provisioning, .connecting, .streaming: .connecting
         }
