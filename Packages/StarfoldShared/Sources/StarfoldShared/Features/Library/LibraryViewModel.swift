@@ -183,7 +183,7 @@ public final class LibraryViewModel {
 
         log.error("Cloud library failed: \(String(describing: error), privacy: .public)")
 
-        cloudState = .failed(error.localizedDescription)
+        cloudState = .failed(LoadFailureMessage(error: error).text)
     }
 
     public func play(_ game: CloudGame) {

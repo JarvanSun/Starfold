@@ -249,7 +249,7 @@ struct HomeViewModelTests {
     }
 
     @Test
-    func consolesContentWhenFirstLoadFailsThenIsFailed() async {
+    func consolesContentWhenFirstLoadFailsOfflineThenExplainsTheFailure() async {
         // Given
         let (_, service, home) = makeHome()
         service.listed = .failure(URLError(.notConnectedToInternet))
@@ -258,9 +258,25 @@ struct HomeViewModelTests {
         await home.refreshConsoles()
 
         // Then
-        #expect(
-            home.consolesContent == .failed(URLError(.notConnectedToInternet).localizedDescription)
-        )
+        let message = String(localized: "load.failure.offline", bundle: .module)
+        #expect(home.consolesContent == .failed(message))
+    }
+
+    @Test
+    func refreshConsolesWhenRetrySucceedsAfterBeingOfflineThenShowsConsoles() async {
+        // Given
+        let (_, service, home) = makeHome()
+        service.listed = .failure(URLError(.notConnectedToInternet))
+
+        await home.refreshConsoles()
+
+        service.listed = .success([.dummyBedroom])
+
+        // When
+        await home.refreshConsoles()
+
+        // Then
+        #expect(home.consolesContent == .consoles)
     }
 
     @Test
