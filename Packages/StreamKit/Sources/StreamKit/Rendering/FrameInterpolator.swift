@@ -25,7 +25,7 @@ final class FrameInterpolator: FrameInterpolating, @unchecked Sendable {
             height = CVPixelBufferGetHeight(buffer)
             pixelFormat = CVPixelBufferGetPixelFormatType(buffer)
 
-            guard (width <= 1920 && height <= 1080) || (width <= 1080 && height <= 1920),
+            guard max(width, height) <= 2560, min(width, height) <= 1440,
                 pixelFormat == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
                     || pixelFormat == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange,
                 CVPixelBufferGetIOSurface(buffer) != nil
@@ -45,7 +45,6 @@ final class FrameInterpolator: FrameInterpolating, @unchecked Sendable {
     }
 
     private final class Session {
-        let targetRate: FrameGenerationRate
         let processor = VTFrameProcessor()
         let sourcePool: CVPixelBufferPool
         let destinationPool: CVPixelBufferPool
@@ -54,8 +53,6 @@ final class FrameInterpolator: FrameInterpolating, @unchecked Sendable {
         private var lastInput: (original: CVPixelBuffer, converted: CVPixelBuffer)?
 
         init?(format: Format, targetRate: FrameGenerationRate) {
-            self.targetRate = targetRate
-
             let sizeLimit = targetRate.processingSizeLimit
             let scale = min(
                 1,
@@ -255,23 +252,14 @@ final class FrameInterpolator: FrameInterpolating, @unchecked Sendable {
                 }
                 guard let frame, let session, CACurrentMediaTime() < deadline else { return }
 
-                let usesLowResolutionEnhancement =
-                    enhancement != nil && session.targetRate == .oneHundredTwentyFPS
-                let displayInput =
-                    usesLowResolutionEnhancement
-                    ? frame.pixelBuffer
-                    : session.output(frame.pixelBuffer, matching: current.pixelBuffer)
-                guard let displayInput, CACurrentMediaTime() < deadline else { return }
-
                 let output: CVPixelBuffer
                 if let enhancement {
                     if enhancer == nil { enhancer = FrameEnhancer(metalDevice: metalDevice) }
                     guard
                         let enhanced = enhancer?.enhance(
-                            displayInput,
+                            frame.pixelBuffer,
                             request: enhancement,
-                            sourceSize: usesLowResolutionEnhancement
-                                ? CGSize(width: format.width, height: format.height) : nil
+                            sourceSize: CGSize(width: format.width, height: format.height)
                         )
                     else {
                         return
@@ -279,7 +267,14 @@ final class FrameInterpolator: FrameInterpolating, @unchecked Sendable {
 
                     output = enhanced
                 } else {
-                    output = displayInput
+                    guard
+                        let restored = session.output(
+                            frame.pixelBuffer,
+                            matching: current.pixelBuffer
+                        )
+                    else { return }
+
+                    output = restored
                 }
 
                 result.withLock { $0 = LastFrame(pixelBuffer: output) }

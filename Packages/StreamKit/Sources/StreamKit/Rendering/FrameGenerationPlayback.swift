@@ -77,6 +77,7 @@ final class FrameGenerationPlayback: @unchecked Sendable {
     private var lastEnqueuedAt: CFTimeInterval?
     private let enqueueLead = 0.002
     private let maximumBufferStep = 0.008
+    private let lumaGridSize = 32
 
     init(
         presenter: SystemVideoPresenter,
@@ -192,8 +193,12 @@ final class FrameGenerationPlayback: @unchecked Sendable {
         }
 
         let previous = lastPicture
-        let difference = previous.map { meanDifference($0.luma, luma) }
-        let detected = cadence.observe(timestamp: frame.timing.rtpTimestamp, difference: difference)
+        let difference = previous.map { lumaDifference($0.luma, luma) }
+        let detected = cadence.observe(
+            timestamp: frame.timing.rtpTimestamp,
+            difference: difference?.mean,
+            strongestRegionDifference: difference?.strongestRegion ?? 0
+        )
         let action = setting.permitted(detected)
         let targetRate: FrameGenerationRate = action == .sixtyFPS ? .oneHundredTwentyFPS : .sixtyFPS
         let isBackingOff = retryAt.map { ready.arrival < $0 } ?? false
@@ -216,7 +221,7 @@ final class FrameGenerationPlayback: @unchecked Sendable {
         counters.withLock {
             $0.pixelFormat = format.pixelFormat
             $0.addedDelayMs = addedDelay * 1000
-            $0.lumaDifference = difference ?? 0
+            $0.lumaDifference = difference?.mean ?? 0
             $0.inputIntervalMs =
                 previous.map {
                     Double(frame.timing.rtpTimestamp &- $0.frame.timing.rtpTimestamp) / 90
@@ -380,7 +385,7 @@ final class FrameGenerationPlayback: @unchecked Sendable {
         defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
         guard let address = CVPixelBufferGetBaseAddressOfPlane(buffer, 0) else { return nil }
 
-        let grid = 32
+        let grid = lumaGridSize
         let width = CVPixelBufferGetWidthOfPlane(buffer, 0)
         let height = CVPixelBufferGetHeightOfPlane(buffer, 0)
         let stride = CVPixelBufferGetBytesPerRowOfPlane(buffer, 0)
@@ -396,10 +401,33 @@ final class FrameGenerationPlayback: @unchecked Sendable {
         return samples
     }
 
-    private func meanDifference(_ previous: [UInt8], _ current: [UInt8]) -> Double {
-        let sum = zip(previous, current).reduce(0) { $0 + abs(Int($1.0) - Int($1.1)) }
+    private func lumaDifference(_ previous: [UInt8], _ current: [UInt8]) -> (
+        mean: Double, strongestRegion: Double
+    ) {
+        let regionWidth = 4
+        let sampleContributionLimit = 16
+        let regionsPerRow = lumaGridSize / regionWidth
+        var regionalTotals = [Int](repeating: 0, count: regionsPerRow * regionsPerRow)
+        var total = 0
 
-        return Double(sum) / Double(current.count)
+        for row in 0..<lumaGridSize {
+            let regionRowStart = row / regionWidth * regionsPerRow
+            for column in 0..<lumaGridSize {
+                let index = row * lumaGridSize + column
+                let delta = abs(Int(current[index]) - Int(previous[index]))
+                total += delta
+                regionalTotals[regionRowStart + column / regionWidth] += min(
+                    delta,
+                    sampleContributionLimit
+                )
+            }
+        }
+
+        let strongestRegion = regionalTotals.max() ?? 0
+        return (
+            Double(total) / Double(current.count),
+            Double(strongestRegion) / Double(regionWidth * regionWidth)
+        )
     }
 }
 #endif

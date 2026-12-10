@@ -27,7 +27,11 @@ struct FrameGenerationCadence {
     private var sixtyFPSMotionIntervals = 0
     private var lastChange = Change.uncertain
 
-    mutating func observe(timestamp: UInt32, difference: Double?) -> Action {
+    mutating func observe(
+        timestamp: UInt32,
+        difference: Double?,
+        strongestRegionDifference: Double = 0
+    ) -> Action {
         defer { lastTimestamp = timestamp }
 
         guard let lastTimestamp, let difference else {
@@ -39,19 +43,26 @@ struct FrameGenerationCadence {
         // Xbox video uses a 90 kHz RTP clock. Subtraction handles wraparound.
         let ticks = timestamp &- lastTimestamp
         let isCut = difference >= 48
+        let hasMotion = difference >= 4 || strongestRegionDifference >= 8
         if (2_700...3_300).contains(ticks), !isCut {
             alternatingIntervals = 0
             sixtyFPSMotionIntervals = 0
             lastChange = .uncertain
             thirtyFPSIntervals = min(thirtyFPSIntervals + 1, 4)
 
-            return thirtyFPSIntervals == 4 ? .thirtyFPS(hasMotion: difference >= 4) : .original
+            return thirtyFPSIntervals == 4 ? .thirtyFPS(hasMotion: hasMotion) : .original
         }
 
         thirtyFPSIntervals = 0
         let change: Change =
             if (1_350...1_650).contains(ticks), !isCut {
-                difference <= 2 ? .repeatPicture : difference >= 4 ? .motion : .uncertain
+                if hasMotion {
+                    .motion
+                } else if difference <= 2 {
+                    .repeatPicture
+                } else {
+                    .uncertain
+                }
             } else {
                 .uncertain
             }

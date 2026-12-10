@@ -110,6 +110,63 @@ struct FrameGenerationPlaybackTests {
         #expect(intervals.allSatisfy { $0 <= 1.0 / 60 + 0.008_001 })
     }
 
+    @Test(arguments: [30, 60])
+    func presentWhenOnlyASmallObjectMovesThenSmoothsTheThirtyFPSGame(fps: Int) throws {
+        // Given
+        let a = try makePicture(luma: 48)
+        let b = try makePicture(luma: 48)
+        try paint(a, columns: 4..<8, rows: 8..<16)
+        try paint(b, columns: 12..<16, rows: 8..<16)
+        let midpoint = try makePicture(luma: 72)
+        let sequence = fps == 30 ? [a, b] : [a, a, b, b]
+        let pictures = Array(repeating: sequence, count: 12).flatMap { $0 } + [a]
+        let queue = DispatchQueue(label: "FrameGenerationPlaybackTests.localizedMotion")
+        let presented = OSAllocatedUnfairLock(initialState: [LastFrame]())
+        let playback = makePlayback(
+            queue: queue,
+            interpolator: FrameInterpolatorStub { midpoint },
+            presented: presented
+        )
+
+        // When
+        _ = replay(pictures, on: queue, to: playback, fps: fps, start: CACurrentMediaTime() + 1)
+
+        // Then
+        let output = presented.withLock { $0 }
+        let expected = [midpoint, b, midpoint, a, midpoint, b, midpoint, a]
+        let tail = output.suffix(expected.count)
+        #expect(tail.count == expected.count)
+        #expect(zip(tail, expected).allSatisfy { $0.0.pixelBuffer === $0.1.pixelBuffer })
+        if fps == 60 {
+            #expect(output.count == pictures.count)
+        }
+    }
+
+    @Test
+    func presentWhenRepeatsContainIsolatedNoiseThenKeepsOriginals() throws {
+        // Given
+        let still = try makePicture(luma: 48)
+        let noisy = try makePicture(luma: 49)
+        for row in stride(from: 0, to: 32, by: 8) {
+            for column in stride(from: 0, to: 32, by: 8) {
+                try paint(noisy, columns: column..<(column + 1), rows: row..<(row + 1))
+            }
+        }
+        let queue = DispatchQueue(label: "FrameGenerationPlaybackTests.noisyRepeats")
+        let interpolator = FrameInterpolatorStub()
+        let playback = makePlayback(queue: queue, interpolator: interpolator)
+        playback.setEnabled(forThirtyFPSGames: true, forSixtyFPSGames: true)
+        playback.setDisplaySupportsHighRefresh(true)
+        let pictures = Array(repeating: [still, still, noisy, noisy], count: 12).flatMap { $0 }
+
+        // When
+        _ = replay(pictures, on: queue, to: playback, fps: 60)
+
+        // Then
+        #expect(interpolator.calls == 0)
+        #expect(playback.takeCounters().real == pictures.count)
+    }
+
     @Test(arguments: [false, true])
     func presentWhenTheMidpointMissesThenSubmitsTheOriginalRepeatInOrder(highRefresh: Bool) throws {
         // Given
@@ -402,6 +459,18 @@ private extension FrameGenerationPlaybackTests {
             count: rowBytes * CVPixelBufferGetHeightOfPlane(picture, 0)
         )
         return LastFrame(pixelBuffer: picture)
+    }
+
+    func paint(_ picture: LastFrame, columns: Range<Int>, rows: Range<Int>) throws {
+        let buffer = picture.pixelBuffer
+        try #require(CVPixelBufferLockBaseAddress(buffer, []) == kCVReturnSuccess)
+        defer { CVPixelBufferUnlockBaseAddress(buffer, []) }
+        let address = try #require(CVPixelBufferGetBaseAddressOfPlane(buffer, 0))
+        let stride = CVPixelBufferGetBytesPerRowOfPlane(buffer, 0)
+        for row in rows {
+            (address + row * stride + columns.lowerBound)
+                .initializeMemory(as: UInt8.self, repeating: 96, count: columns.count)
+        }
     }
 }
 #endif

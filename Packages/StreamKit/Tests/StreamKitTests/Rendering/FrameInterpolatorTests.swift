@@ -29,6 +29,9 @@ struct FrameInterpolatorTests {
             (1280, 720, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, .sixtyFPS),
             (1920, 1080, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, .sixtyFPS),
             (1920, 1080, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, .oneHundredTwentyFPS),
+            (2560, 1440, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, .sixtyFPS),
+            (2560, 1440, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, .sixtyFPS),
+            (2560, 1440, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, .oneHundredTwentyFPS),
         ]
     )
     func generateWhenHardwareSupportsInterpolationThenPreservesInputFormat(
@@ -127,15 +130,21 @@ struct FrameInterpolatorTests {
     func formatWhenResolutionOrPixelFormatIsUnsupportedThenRejectsTheBuffer() throws {
         // Given
         let large = try makeBuffer(
-            width: 2560,
-            height: 1440,
+            width: 3840,
+            height: 2160,
             pixelFormat: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
         )
         let rgb = try makeBuffer(width: 1280, height: 720, pixelFormat: kCVPixelFormatType_32BGRA)
+        let tenBit = try makeBuffer(
+            width: 2560,
+            height: 1440,
+            pixelFormat: kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange
+        )
 
         // When / Then
         #expect(FrameInterpolator.Format(large) == nil)
         #expect(FrameInterpolator.Format(rgb) == nil)
+        #expect(FrameInterpolator.Format(tenBit) == nil)
     }
 }
 

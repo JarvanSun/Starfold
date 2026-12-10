@@ -119,6 +119,10 @@ In StreamKit.
   replace a repeated picture with a midpoint.
 - **StreamRenderer**: Enhanced frames are paced from when they are ready, so render time counts
   as transit.
+- **FrameGenerationCadence**: A moving object can disappear in a whole-picture luma average.
+  Check 4×4 regions of the sampled grid for motion as well. Cap each sample's contribution to
+  the regional average so a single noisy pixel cannot establish motion. Only the whole-picture
+  difference signals a cut; timing and repeat alternation still determine the cadence.
 - **FrameGenerationPlayback**: Keep the current buffering across brief cadence breaks so a cut
   cannot create a fast-then-slow sequence. Six consecutive misses suspend generation for five
   seconds and let the added buffer drain. Refill by at most 8 ms per picture whenever generation
@@ -127,8 +131,8 @@ In StreamKit.
   has already passed by the time the newer one arrives. For 60→120 FPS, use a deadline no later
   than 16 ms after the newer picture was decoded and add at most 24 ms of playout delay.
 - **FrameInterpolator**: On an M4 Pro, processing at the full 1080p resolution missed the midpoint
-  deadline. Process at up to 720p for 30→60 FPS and up to 360p for 60→120 FPS. For 60→120 FPS
-  with picture enhancements, render the generated picture directly to the enhanced output size
+  deadline. Process at up to 720p for 30→60 FPS and up to 360p for 60→120 FPS. With picture
+  enhancements, render the generated picture directly to the enhanced output size
   to avoid a separate NV12 resize. When restoring source dimensions, copy the original clean
   aperture: resizing can round its coordinates. Originals keep their full resolution. For
   30→60 FPS, wait at most 20 ms for a midpoint and allow at most 32 ms of extra playout delay.
