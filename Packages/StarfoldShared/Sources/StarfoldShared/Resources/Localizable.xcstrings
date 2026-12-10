@@ -589,6 +589,60 @@
         }
       }
     },
+    "load.failure.offline" : {
+      "comment" : "Shown when the console list or cloud library cannot load because the device is offline or cannot use its network connection",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You’re offline."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未连接到互联网。"
+          }
+        }
+      }
+    },
+    "load.failure.serviceUnavailable" : {
+      "comment" : "Shown when loading the console list or cloud library fails because Xbox is throttling requests or has a server error",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xbox isn’t responding right now. Try again in a few minutes."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xbox 暂时无响应。请几分钟后再试。"
+          }
+        }
+      }
+    },
+    "load.failure.unreachable" : {
+      "comment" : "Shown when loading the console list or cloud library cannot reach Xbox because the network connection timed out or the host could not be found or reached",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t reach Xbox."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法连接到 Xbox。"
+          }
+        }
+      }
+    },
     "palette.aurora.name" : {
       "comment" : "Name of the teal colour palette in the palette picker in Settings",
       "extractionState" : "manual",
