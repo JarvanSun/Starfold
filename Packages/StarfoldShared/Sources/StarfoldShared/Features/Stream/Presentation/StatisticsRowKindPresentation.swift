@@ -16,6 +16,7 @@ extension StatisticsRowKind {
         case .dynamicRange: .init("stream.statistics.row.dynamicRange", bundle: .module)
         case .lowered: nil
         case .frameRate: .init("stream.statistics.row.frameRate", bundle: .module)
+        case .generatedFrames: .init("stream.statistics.row.generatedFrames", bundle: .module)
         case .bitrate: .init("stream.statistics.row.bitrate", bundle: .module)
         case .network: .init("stream.statistics.row.network", bundle: .module)
         case .roundTrip: .init("stream.statistics.row.roundTrip", bundle: .module)

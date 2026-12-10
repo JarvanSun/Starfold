@@ -10,6 +10,7 @@ import CoreGraphics
 public struct StreamStatistics: Sendable, Equatable {
     public var resolution: CGSize?
     public var framesPerSecond: Double?
+    public var generatedFramesPerSecond: Double?
     public var bitrateMbps: Double?
     public var roundTripMs: Double?
     public var jitterBufferMs: Double?

@@ -87,6 +87,8 @@ endorsed by Microsoft.
 | Cellular quality | 720p | iPhone, iPad with cellular |
 | Maximum bitrate | Automatic | All |
 | MetalFX upscaling | On | Mac |
+| Smooth 30 FPS games (Experimental) | Off | Supported Macs |
+| Smooth 60 FPS games (Experimental) | Off | Supported Macs |
 | Sharpening | Low | Mac |
 | Picture Mode | Fit | Mac, Apple TV, iPhone, iPad |
 | HDR tone mapping (only with an HDR screen) | Off | Mac |
@@ -106,6 +108,20 @@ endorsed by Microsoft.
   (Mac). Every other setting applies at once; a Buffer switch keeps queued frames.
 - The stream is at most 1440p; upscaling renders it at the picture's size on screen. HDR tone
   mapping spreads it over the screen's HDR range and says it is not native HDR.
+- Smooth 30 FPS games adds an intermediate picture between distinct game pictures, targeting
+  60 FPS on screen. It can add input delay. Starfold processes generated frames at up to 720p
+  and keeps the original pictures at their full resolution.
+  It can also replace repeats when the Xbox sends each game picture twice at 60 FPS.
+- Smooth 60 FPS games targets 120 FPS on a 120 Hz or faster display after detecting a sustained
+  run of distinct 60 FPS pictures. It skips repeats, still scenes and cadence breaks. It is
+  independent of Smooth 30 FPS games: a 30 FPS game carried in a 60 FPS stream can be smoothed
+  to 60 FPS by the 30 FPS setting without doubling the repeats. The 60 FPS setting can add
+  input delay, processes generated frames at a lower resolution, and pauses in Picture in Picture.
+- Both settings support 8-bit NV12 streams up to 2560×1440 and show original pictures when
+  generation misses a deadline. After repeated misses, Starfold temporarily pauses frame
+  generation and sheds the additional buffer.
+  Statistics shows the frame rate received from Xbox and separately how many generated frames per
+  second were sent to the display layer.
 - Touch haptics: a tap on a touch control and, with no controller, host rumble play on the device.
 
 ### Statistics
@@ -146,7 +162,8 @@ A host error becomes one sentence on the step that fixes it (the cases are in
 - **Stream window:** separate, full screen on its own, never restored at launch; only the picture
   and overlays. Quitting mid-stream ends the host session first.
 - **Control bar:** icon-only stream controls. It shows when the pointer moves or the picture
-  starts, and hides with the pointer when it rests.
+  starts, and hides with the pointer when it rests. On supported Macs, the Picture menu includes
+  independent 30→60 and 60→120 FPS frame-generation toggles that stay in sync with Picture settings.
 - **Menu commands:** every stream control is also a menu command, most with a shortcut.
 - **Picture in Picture:** the stream window hides and the picture continues in a floating window
   on every Space. Back to Window or a double-click returns; Disconnect ends the stream; a

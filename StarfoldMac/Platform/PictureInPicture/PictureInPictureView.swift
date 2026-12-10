@@ -48,6 +48,7 @@ final class PictureInPictureView: NSView {
         layer?.masksToBounds = true
 
         layer?.addSublayer(renderer.systemVideoPresenter.layer)
+        renderer.setDisplaySupportsHighRefresh(false)
     }
 
     private func addControls() {

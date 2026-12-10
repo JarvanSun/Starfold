@@ -46,6 +46,8 @@ struct StreamCommands: Commands {
 
             keyboardControllerToggle
 
+            FrameGenerationMenuSection(settingsViewModel: settingsViewModel)
+
             Divider()
 
             pictureInPictureButton

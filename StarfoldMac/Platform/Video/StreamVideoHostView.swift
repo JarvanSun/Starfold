@@ -37,8 +37,29 @@ final class StreamVideoHostView: NSView {
         refreshLink?.invalidate()
         refreshLink = nil
 
-        guard window != nil else { return }
+        let notifications = NotificationCenter.default
+        notifications.removeObserver(self, name: NSWindow.didChangeScreenNotification, object: nil)
+        notifications.removeObserver(
+            self,
+            name: NSApplication.didChangeScreenParametersNotification,
+            object: nil
+        )
+        updateDisplayRefreshRate()
 
+        guard let window else { return }
+
+        notifications.addObserver(
+            self,
+            selector: #selector(updateDisplayRefreshRate(_:)),
+            name: NSWindow.didChangeScreenNotification,
+            object: window
+        )
+        notifications.addObserver(
+            self,
+            selector: #selector(updateDisplayRefreshRate(_:)),
+            name: NSApplication.didChangeScreenParametersNotification,
+            object: nil
+        )
         holdHighRefreshRate()
     }
 
@@ -79,6 +100,8 @@ final class StreamVideoHostView: NSView {
     func reattachVideo() {
         layer?.addSublayer(renderer.systemVideoPresenter.layer)
 
+        updateDisplayRefreshRate()
+
         needsLayout = true
         layoutSubtreeIfNeeded()
 
@@ -87,5 +110,12 @@ final class StreamVideoHostView: NSView {
 }
 
 private extension StreamVideoHostView {
+    @objc func updateDisplayRefreshRate(_ notification: Notification? = nil) {
+        let refreshRate = window?.screen?.maximumFramesPerSecond ?? 0
+        let showsVideo = renderer.systemVideoPresenter.layer.superlayer === layer
+        let minimumHighRefreshRate = 119
+        renderer.setDisplaySupportsHighRefresh(showsVideo && refreshRate >= minimumHighRefreshRate)
+    }
+
     @objc func compositeFrame(_ link: CADisplayLink) {}
 }
