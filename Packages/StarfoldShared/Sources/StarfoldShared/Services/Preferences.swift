@@ -33,6 +33,12 @@ public final class Preferences {
     var isFrameGenerationEnabled: Bool {
         didSet { defaults.set(isFrameGenerationEnabled, for: .frameGeneration) }
     }
+
+    var isHighRefreshFrameGenerationEnabled: Bool {
+        didSet {
+            defaults.set(isHighRefreshFrameGenerationEnabled, for: .highRefreshFrameGeneration)
+        }
+    }
     var sharpening: Double {
         didSet { defaults.set(sharpening, for: .sharpening) }
     }
@@ -118,6 +124,7 @@ public final class Preferences {
         maxBitrateMbps = defaults.object(for: .maxBitrate) ?? factorySettings.maxBitrateMbps
         isUpscalingEnabled = defaults.object(for: .upscaling) ?? factorySettings.isUpscalingEnabled
         isFrameGenerationEnabled = defaults.bool(for: .frameGeneration)
+        isHighRefreshFrameGenerationEnabled = defaults.bool(for: .highRefreshFrameGeneration)
         sharpening = defaults.object(for: .sharpening) ?? factorySettings.sharpening
         shouldShowStatistics = defaults.bool(for: .showStatistics)
         gameLanguage = defaults.string(for: .gameLanguage) ?? ""
@@ -196,6 +203,7 @@ private enum PreferenceKey: String {
     case maxBitrate
     case upscaling
     case frameGeneration
+    case highRefreshFrameGeneration
     case sharpening
     case showStatistics
     case gameLanguage

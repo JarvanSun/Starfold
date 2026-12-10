@@ -10,6 +10,7 @@ struct FrameGenerationCadence {
     enum Action: Equatable {
         case original
         case thirtyFPS(hasMotion: Bool)
+        case sixtyFPS
         case holdRepeat
         case replaceRepeat
     }
@@ -23,6 +24,7 @@ struct FrameGenerationCadence {
     private var lastTimestamp: UInt32?
     private var thirtyFPSIntervals = 0
     private var alternatingIntervals = 0
+    private var sixtyFPSMotionIntervals = 0
     private var lastChange = Change.uncertain
 
     mutating func observe(timestamp: UInt32, difference: Double?) -> Action {
@@ -39,6 +41,7 @@ struct FrameGenerationCadence {
         let isCut = difference >= 48
         if (2_700...3_300).contains(ticks), !isCut {
             alternatingIntervals = 0
+            sixtyFPSMotionIntervals = 0
             lastChange = .uncertain
             thirtyFPSIntervals = min(thirtyFPSIntervals + 1, 4)
 
@@ -54,6 +57,7 @@ struct FrameGenerationCadence {
             }
 
         defer { lastChange = change }
+        sixtyFPSMotionIntervals = change == .motion ? min(sixtyFPSMotionIntervals + 1, 6) : 0
         guard change != .uncertain else {
             alternatingIntervals = 0
 
@@ -66,14 +70,17 @@ struct FrameGenerationCadence {
             alternatingIntervals = min(alternatingIntervals + 1, 6)
         }
 
-        guard alternatingIntervals == 6 else { return .original }
+        if alternatingIntervals == 6 {
+            return change == .repeatPicture ? .holdRepeat : .replaceRepeat
+        }
 
-        return change == .repeatPicture ? .holdRepeat : .replaceRepeat
+        return sixtyFPSMotionIntervals == 6 ? .sixtyFPS : .original
     }
 
     private mutating func resetIntervals() {
         thirtyFPSIntervals = 0
         alternatingIntervals = 0
+        sixtyFPSMotionIntervals = 0
         lastChange = .uncertain
     }
 }

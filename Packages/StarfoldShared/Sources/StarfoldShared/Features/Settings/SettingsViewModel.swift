@@ -62,6 +62,11 @@ public final class SettingsViewModel {
         get { preferences.isFrameGenerationEnabled }
         set { preferences.isFrameGenerationEnabled = newValue }
     }
+
+    public var isHighRefreshFrameGenerationEnabled: Bool {
+        get { preferences.isHighRefreshFrameGenerationEnabled }
+        set { preferences.isHighRefreshFrameGenerationEnabled = newValue }
+    }
     #endif
 
     public var sharpening: Double {

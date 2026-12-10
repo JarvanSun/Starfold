@@ -15,6 +15,7 @@ struct StreamPlaybackSettings: Equatable, Sendable {
     let isUpscalingEnabled: Bool
     #if os(macOS)
     let isFrameGenerationEnabled: Bool
+    let isHighRefreshFrameGenerationEnabled: Bool
     #endif
     let sharpening: Double
     let isToneMappingEnabled: Bool
@@ -67,6 +68,7 @@ struct StreamPlaybackSettings: Equatable, Sendable {
         isUpscalingEnabled = preferences.isUpscalingEnabled
         #if os(macOS)
         isFrameGenerationEnabled = preferences.isFrameGenerationEnabled
+        isHighRefreshFrameGenerationEnabled = preferences.isHighRefreshFrameGenerationEnabled
         #endif
         sharpening = preferences.sharpening
         isToneMappingEnabled = preferences.isHDRToneMappingEnabled

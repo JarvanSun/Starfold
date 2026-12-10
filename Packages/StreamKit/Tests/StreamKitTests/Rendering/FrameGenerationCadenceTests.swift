@@ -47,8 +47,8 @@ struct FrameGenerationCadenceTests {
         #expect(cadence.observe(timestamp: 13_500, difference: 12) == .original)
     }
 
-    @Test(arguments: [1.0, 3.0, 12.0])
-    func observeWhenSixtyFPSIsStaticOrDoesNotAlternateThenKeepsOriginals(difference: Double) {
+    @Test(arguments: [1.0, 3.0])
+    func observeWhenSixtyFPSIsStaticOrUncertainThenKeepsOriginals(difference: Double) {
         // Given
         var cadence = FrameGenerationCadence()
         _ = cadence.observe(timestamp: 0, difference: nil)
@@ -60,6 +60,30 @@ struct FrameGenerationCadenceTests {
                     == .original
             )
         }
+    }
+
+    @Test(arguments: [(1_500, 1.0), (1_500, 55.0), (3_000, 12.0)])
+    func observeWhenDistinctSixtyFPSLocksThenStopsAtACadenceBreak(
+        breakTicks: UInt32,
+        breakDifference: Double
+    ) {
+        // Given
+        var cadence = FrameGenerationCadence()
+        _ = cadence.observe(timestamp: 0, difference: nil)
+
+        // When / Then
+        for index in 1...5 {
+            #expect(cadence.observe(timestamp: UInt32(index * 1_500), difference: 12) == .original)
+        }
+        #expect(cadence.observe(timestamp: 9_000, difference: 12) == .sixtyFPS)
+        #expect(cadence.observe(timestamp: 10_500, difference: 12) == .sixtyFPS)
+        var timestamp = 10_500 + breakTicks
+        #expect(cadence.observe(timestamp: timestamp, difference: breakDifference) == .original)
+        for _ in 1...5 {
+            timestamp += 1_500
+            #expect(cadence.observe(timestamp: timestamp, difference: 12) == .original)
+        }
+        #expect(cadence.observe(timestamp: timestamp + 1_500, difference: 12) == .sixtyFPS)
     }
 
     @Test

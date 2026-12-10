@@ -88,6 +88,7 @@ endorsed by Microsoft.
 | Maximum bitrate | Automatic | All |
 | MetalFX upscaling | On | Mac |
 | Smooth 30 FPS games (Experimental) | Off | Supported Macs |
+| Smooth 60 FPS games (Experimental) | Off | Supported Macs |
 | Sharpening | Low | Mac |
 | Picture Mode | Fit | Mac, Apple TV, iPhone, iPad |
 | HDR tone mapping (only with an HDR screen) | Off | Mac |
@@ -110,8 +111,14 @@ endorsed by Microsoft.
 - Smooth 30 FPS games adds an intermediate picture between distinct game pictures in supported
   streams up to 1080p, targeting 60 FPS on screen. It can add input delay. Starfold processes
   generated frames at up to 720p and keeps the original pictures at their full resolution.
-  It leaves native 60 FPS streams alone and shows original pictures when it misses a deadline.
-  After repeated misses it temporarily pauses frame generation and sheds the additional buffer.
+  It can also replace repeats when the Xbox sends each game picture twice at 60 FPS.
+- Smooth 60 FPS games targets 120 FPS on a 120 Hz or faster display after detecting a sustained
+  run of distinct 60 FPS pictures. It skips repeats, still scenes and cadence breaks. It is
+  independent of Smooth 30 FPS games: a 30 FPS game carried in a 60 FPS stream can be smoothed
+  to 60 FPS by the 30 FPS setting without doubling the repeats. The 60 FPS setting can add
+  input delay, processes generated frames at a lower resolution, and pauses in Picture in Picture.
+- Both settings show original pictures when generation misses a deadline. After repeated misses,
+  Starfold temporarily pauses frame generation and sheds the additional buffer.
   Statistics shows the frame rate received from Xbox and separately how many generated frames per
   second were sent to the display layer.
 - Touch haptics: a tap on a touch control and, with no controller, host rumble play on the device.

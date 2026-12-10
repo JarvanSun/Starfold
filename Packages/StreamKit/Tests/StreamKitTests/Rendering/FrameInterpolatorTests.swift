@@ -22,19 +22,25 @@ struct FrameInterpolatorTests {
             "needs VideoToolbox frame interpolation"
         ),
         arguments: [
-            (1280, 720, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange),
-            (1280, 720, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange),
-            (1920, 1080, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange),
+            (
+                1280, 720, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
+                FrameGenerationRate.sixtyFPS
+            ),
+            (1280, 720, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, .sixtyFPS),
+            (1920, 1080, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, .sixtyFPS),
+            (1920, 1080, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, .oneHundredTwentyFPS),
         ]
     )
     func generateWhenHardwareSupportsInterpolationThenPreservesInputFormat(
         width: Int,
         height: Int,
-        pixelFormat: OSType
+        pixelFormat: OSType,
+        targetRate: FrameGenerationRate
     ) async throws {
         // Given
         let device = try #require(MTLCreateSystemDefaultDevice())
         let interpolator = FrameInterpolator(metalDevice: device)
+        let highRefresh = targetRate == .oneHundredTwentyFPS
         let previous = try makeFrame(
             width: width,
             height: height,
@@ -46,12 +52,14 @@ struct FrameInterpolatorTests {
             width: width,
             height: height,
             pixelFormat: pixelFormat,
-            rtp: 3_000,
+            rtp: highRefresh ? 1_500 : 3_000,
             barX: 210
         )
         let format = try #require(FrameInterpolator.Format(current.pixelBuffer))
 
-        let isReady = await Eventually(timeout: .seconds(5)).holds { interpolator.prepare(format) }
+        let isReady = await Eventually(timeout: .seconds(5)).holds {
+            interpolator.prepare(format, targetRate: targetRate)
+        }
         try #require(isReady)
 
         // When
@@ -89,16 +97,30 @@ struct FrameInterpolatorTests {
         #expect(try luma(output, x: 300, y: 300) > 150)
 
         let enhancer = try #require(FrameEnhancer(metalDevice: device))
+        let next = try makeFrame(
+            width: width,
+            height: height,
+            pixelFormat: pixelFormat,
+            rtp: highRefresh ? 3_000 : 6_000,
+            barX: 240
+        )
         let request = EnhancementRequest(
-            isUpscaling: false,
+            isUpscaling: highRefresh && enhancer.supportsUpscaling,
             sharpening: 0.3,
             fit: .fit,
             isToneMappingHDR: false,
-            drawableSize: .zero
+            drawableSize: CGSize(width: 2560, height: 1440)
         )
-        let enhancedSource = try #require(enhancer.enhance(current.pixelBuffer, request: request))
-        let enhancedOutput = try #require(enhancer.enhance(output, request: request))
-        try expectMatchingFormat(enhancedOutput, source: enhancedSource)
+        let enhancedSource = try #require(enhancer.enhance(next.pixelBuffer, request: request))
+        let enhancedOutput = try #require(
+            interpolator.generate(
+                previous: current,
+                current: next,
+                enhancement: request,
+                deadline: CACurrentMediaTime() + 1
+            )
+        )
+        try expectMatchingFormat(enhancedOutput.pixelBuffer, source: enhancedSource)
     }
 
     @Test

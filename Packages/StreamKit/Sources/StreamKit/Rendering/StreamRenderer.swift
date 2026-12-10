@@ -93,8 +93,15 @@ public final class StreamRenderer: VideoFrameReceiving, @unchecked Sendable {
     }
 
     #if os(macOS)
-    public func setFrameGenerationEnabled(_ isEnabled: Bool) {
-        frameGeneration.setEnabled(isEnabled && Self.supportsFrameGeneration)
+    public func setFrameGenerationEnabled(forThirtyFPSGames: Bool, forSixtyFPSGames: Bool) {
+        frameGeneration.setEnabled(
+            forThirtyFPSGames: forThirtyFPSGames && Self.supportsFrameGeneration,
+            forSixtyFPSGames: forSixtyFPSGames && Self.supportsFrameGeneration
+        )
+    }
+
+    public func setDisplaySupportsHighRefresh(_ supportsHighRefresh: Bool) {
+        frameGeneration.setDisplaySupportsHighRefresh(supportsHighRefresh)
     }
 
     public func logFrameGeneration() {

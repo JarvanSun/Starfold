@@ -26,6 +26,7 @@ struct PreferencesTests {
         #expect(preferences.maxBitrateMbps == 0)
         #expect(preferences.isUpscalingEnabled)
         #expect(!preferences.isFrameGenerationEnabled)
+        #expect(!preferences.isHighRefreshFrameGenerationEnabled)
         #expect(preferences.sharpening == 0.3)
         #expect(!preferences.shouldShowStatistics)
         #expect(preferences.isKeyboardControllerEnabled)
@@ -50,6 +51,7 @@ struct PreferencesTests {
         preferences.maxBitrateMbps = 40
         preferences.isUpscalingEnabled = false
         preferences.isFrameGenerationEnabled = true
+        preferences.isHighRefreshFrameGenerationEnabled = true
         preferences.sharpening = 1
         preferences.shouldShowStatistics = true
         preferences.gameLanguage = "ja-JP"
@@ -73,6 +75,7 @@ struct PreferencesTests {
         #expect(relaunched.maxBitrateMbps == 40)
         #expect(!relaunched.isUpscalingEnabled)
         #expect(relaunched.isFrameGenerationEnabled)
+        #expect(relaunched.isHighRefreshFrameGenerationEnabled)
         #expect(relaunched.sharpening == 1)
         #expect(relaunched.shouldShowStatistics)
         #expect(relaunched.gameLanguage == "ja-JP")

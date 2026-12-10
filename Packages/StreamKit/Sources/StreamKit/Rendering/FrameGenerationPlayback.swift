@@ -26,7 +26,21 @@ final class FrameGenerationPlayback: @unchecked Sendable {
 
     private struct Control {
         var isEnabled = false
+        var wantsHighRefresh = false
+        var displaySupportsHighRefresh = false
         var revision = 0
+
+        var isHighRefreshEnabled: Bool {
+            wantsHighRefresh && displaySupportsHighRefresh
+        }
+
+        func permitted(_ action: FrameGenerationCadence.Action) -> FrameGenerationCadence.Action {
+            switch action {
+            case .original: .original
+            case .sixtyFPS: isHighRefreshEnabled ? action : .original
+            case .thirtyFPS, .holdRepeat, .replaceRepeat: isEnabled ? action : .original
+            }
+        }
     }
 
     private struct Picture {
@@ -62,6 +76,7 @@ final class FrameGenerationPlayback: @unchecked Sendable {
     private var lastPresentation: CFTimeInterval?
     private var lastEnqueuedAt: CFTimeInterval?
     private let enqueueLead = 0.002
+    private let maximumBufferStep = 0.008
 
     init(
         presenter: SystemVideoPresenter,
@@ -75,11 +90,26 @@ final class FrameGenerationPlayback: @unchecked Sendable {
         self.enqueueSample = enqueueSample ?? { presenter.enqueue($0, at: $1) }
     }
 
-    func setEnabled(_ isEnabled: Bool) {
-        control.withLock {
-            guard $0.isEnabled != isEnabled else { return }
+    func setEnabled(forThirtyFPSGames: Bool, forSixtyFPSGames: Bool) {
+        updateControl {
+            $0.isEnabled = forThirtyFPSGames
+            $0.wantsHighRefresh = forSixtyFPSGames
+        }
+    }
 
-            $0.isEnabled = isEnabled
+    func setDisplaySupportsHighRefresh(_ supportsHighRefresh: Bool) {
+        updateControl { $0.displaySupportsHighRefresh = supportsHighRefresh }
+    }
+
+    private func updateControl(_ update: @Sendable (inout Control) -> Void) {
+        control.withLock {
+            let previous = $0
+            update(&$0)
+            guard
+                $0.isEnabled != previous.isEnabled
+                    || $0.isHighRefreshEnabled != previous.isHighRefreshEnabled
+            else { return }
+
             $0.revision += 1
             counters.withLock { $0 = Counters() }
         }
@@ -136,7 +166,8 @@ final class FrameGenerationPlayback: @unchecked Sendable {
         }
 
         let timing = presenter.realFrameTiming(ready)
-        let format = setting.isEnabled ? FrameInterpolator.Format(frame.pixelBuffer) : nil
+        let isEnabled = setting.isEnabled || setting.isHighRefreshEnabled
+        let format = isEnabled ? FrameInterpolator.Format(frame.pixelBuffer) : nil
         if self.format != format {
             submitPendingRepeat()
             resetHistory()
@@ -150,7 +181,7 @@ final class FrameGenerationPlayback: @unchecked Sendable {
             lastEligibleArrival = nil
             let at = presentationTime(timing.presentation, extraDelay: 0)
             submitOriginal(output, at: at)
-            if setting.isEnabled {
+            if isEnabled {
                 counters.withLock {
                     $0.pixelFormat = CVPixelBufferGetPixelFormatType(frame.pixelBuffer)
                     $0.addedDelayMs = addedDelay * 1000
@@ -162,21 +193,25 @@ final class FrameGenerationPlayback: @unchecked Sendable {
 
         let previous = lastPicture
         let difference = previous.map { meanDifference($0.luma, luma) }
-        let action = cadence.observe(timestamp: frame.timing.rtpTimestamp, difference: difference)
+        let detected = cadence.observe(timestamp: frame.timing.rtpTimestamp, difference: difference)
+        let action = setting.permitted(detected)
+        let targetRate: FrameGenerationRate = action == .sixtyFPS ? .oneHundredTwentyFPS : .sixtyFPS
         let isBackingOff = retryAt.map { ready.arrival < $0 } ?? false
-        let isReady = !isBackingOff && interpolator.prepare(format)
+        let canPrepare = action != .original || !setting.isHighRefreshEnabled
+        let isReady =
+            !isBackingOff && canPrepare && interpolator.prepare(format, targetRate: targetRate)
         let delay: Double
         if isReady, action != .original {
-            // At 30 FPS the midpoint is already 16.7 ms old when its second source arrives.
             lastEligibleArrival = ready.arrival
-            delay = min(0.032, max(0, 0.040 - timing.pacingDelay))
+            delay = targetRate.addedDelay(after: timing.pacingDelay)
         } else if !isBackingOff, let lastEligibleArrival, ready.arrival - lastEligibleArrival < 1 {
             delay = addedDelay
         } else {
             consecutiveMisses = 0
             delay = 0
         }
-        let at = presentationTime(timing.presentation, extraDelay: delay)
+        let scheduledDelay = min(delay, addedDelay + maximumBufferStep)
+        let at = presentationTime(timing.presentation, extraDelay: scheduledDelay)
         lastPicture = Picture(frame: frame, luma: luma, presentAt: at)
         counters.withLock {
             $0.pixelFormat = format.pixelFormat
@@ -188,7 +223,7 @@ final class FrameGenerationPlayback: @unchecked Sendable {
                 } ?? 0
         }
 
-        if isReady, let previous {
+        if isReady, scheduledDelay == delay, let previous {
             switch action {
             case .holdRepeat:
                 submitPendingRepeat()
@@ -199,21 +234,21 @@ final class FrameGenerationPlayback: @unchecked Sendable {
                 if let repeated = pendingRepeat {
                     pendingRepeat = nil
                     if !submitMidpoint(
-                        previous: repeated.reference,
-                        current: frame,
+                        between: (repeated.reference, frame),
                         at: repeated.presentAt,
-                        enhancement: enhancement
+                        enhancement: enhancement,
+                        targetRate: targetRate
                     ) {
                         submitOriginal(repeated.buffer, at: repeated.presentAt)
                     }
                 }
-            case .thirtyFPS(hasMotion: true):
+            case .thirtyFPS(hasMotion: true), .sixtyFPS:
                 let midpoint = previous.presentAt + (at - previous.presentAt) / 2
                 _ = submitMidpoint(
-                    previous: previous.frame,
-                    current: frame,
+                    between: (previous.frame, frame),
                     at: midpoint,
-                    enhancement: enhancement
+                    enhancement: enhancement,
+                    targetRate: targetRate
                 )
             case .original, .thirtyFPS(hasMotion: false):
                 break
@@ -227,8 +262,7 @@ final class FrameGenerationPlayback: @unchecked Sendable {
     }
 
     private func presentationTime(_ base: CFTimeInterval, extraDelay: Double) -> CFTimeInterval {
-        // When cadence is lost or the setting is turned off, shed at most 8 ms per picture.
-        addedDelay = max(extraDelay, addedDelay - 0.008)
+        addedDelay = max(extraDelay, addedDelay - maximumBufferStep)
         let at = max(base + addedDelay, lastPresentation.map { $0 + 0.001 } ?? base)
         lastPresentation = at
 
@@ -268,15 +302,18 @@ final class FrameGenerationPlayback: @unchecked Sendable {
     }
 
     private func submitMidpoint(
-        previous: DecodedFrame,
-        current: DecodedFrame,
+        between frames: (previous: DecodedFrame, current: DecodedFrame),
         at: CFTimeInterval,
-        enhancement: EnhancementRequest?
+        enhancement: EnhancementRequest?,
+        targetRate: FrameGenerationRate
     ) -> Bool {
-        let deadline = min(at - enqueueLead, CACurrentMediaTime() + 0.020)
+        let timeLimit = targetRate.interpolationTimeLimit(
+            decoderArrival: frames.current.timing.arrival
+        )
+        let deadline = min(at - enqueueLead, timeLimit)
         let output = interpolator.generate(
-            previous: previous,
-            current: current,
+            previous: frames.previous,
+            current: frames.current,
             enhancement: enhancement,
             deadline: deadline
         )
@@ -286,12 +323,12 @@ final class FrameGenerationPlayback: @unchecked Sendable {
                     && enqueue(output.pixelBuffer, at: at, isGenerated: true)
             })
         else {
-            recordMiss(at: current.timing.arrival)
+            recordMiss(at: frames.current.timing.arrival)
 
             return false
         }
 
-        consecutiveMisses = 0
+        resetBackoff()
         return true
     }
 

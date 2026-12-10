@@ -62,12 +62,16 @@ final class FrameEnhancer {
         intermediateTextures = IntermediateTextures(metalDevice: metalDevice)
     }
 
-    func enhance(_ frame: CVPixelBuffer, request: EnhancementRequest) -> CVPixelBuffer? {
+    func enhance(
+        _ frame: CVPixelBuffer,
+        request: EnhancementRequest,
+        sourceSize: CGSize? = nil
+    ) -> CVPixelBuffer? {
         guard let planes = makePlaneTextures(from: frame),
             let commands = commandQueue.makeCommandBuffer()
         else { return nil }
 
-        let frameSize = CGSize(width: planes.luma.width, height: planes.luma.height)
+        let frameSize = sourceSize ?? CGSize(width: planes.luma.width, height: planes.luma.height)
         let geometry = PictureGeometry(content: frameSize, container: request.drawableSize)
         let size = request.isUpscaling ? geometry.upscaledSize(for: request.fit) : frameSize
         let outputWidth = Int(size.width)

@@ -13,15 +13,21 @@ import os
 
 struct FrameInterpolatorStub: FrameInterpolating {
     private let produceMidpoint: @Sendable () -> LastFrame?
-    private let count = OSAllocatedUnfairLock(initialState: 0)
+    private let recordedAttempts = OSAllocatedUnfairLock(
+        initialState: [(arrival: CFTimeInterval, deadline: CFTimeInterval)]()
+    )
 
-    var calls: Int { count.withLock { $0 } }
+    var attempts: [(arrival: CFTimeInterval, deadline: CFTimeInterval)] {
+        recordedAttempts.withLock { $0 }
+    }
+
+    var calls: Int { recordedAttempts.withLock { $0.count } }
 
     init(produceMidpoint: @escaping @Sendable () -> LastFrame? = { nil }) {
         self.produceMidpoint = produceMidpoint
     }
 
-    func prepare(_ format: FrameInterpolator.Format) -> Bool {
+    func prepare(_ format: FrameInterpolator.Format, targetRate: FrameGenerationRate) -> Bool {
         true
     }
 
@@ -31,7 +37,7 @@ struct FrameInterpolatorStub: FrameInterpolating {
         enhancement: EnhancementRequest?,
         deadline: CFTimeInterval
     ) -> LastFrame? {
-        count.withLock { $0 += 1 }
+        recordedAttempts.withLock { $0.append((current.timing.arrival, deadline)) }
 
         return produceMidpoint()
     }

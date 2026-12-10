@@ -218,7 +218,10 @@ public final class StreamViewModel {
         renderer.systemVideoPresenter.layer.videoGravity = settings.videoGravity
 
         #if os(macOS)
-        renderer.setFrameGenerationEnabled(settings.isFrameGenerationEnabled)
+        renderer.setFrameGenerationEnabled(
+            forThirtyFPSGames: settings.isFrameGenerationEnabled,
+            forSixtyFPSGames: settings.isHighRefreshFrameGenerationEnabled
+        )
         #endif
 
         if let dynamicRange = settings.dynamicRange {
@@ -359,7 +362,7 @@ public final class StreamViewModel {
         statistics.upscaledTo = renderer?.upscaledTo
         statistics.isToneMapped = renderer?.isToneMapping ?? false
         #if os(macOS)
-        if preferences.isFrameGenerationEnabled, StreamRenderer.supportsFrameGeneration {
+        if isUsingFrameGeneration {
             statistics.generatedFramesPerSecond = renderer?.generatedFramesPerSecond
         }
         #endif
@@ -382,11 +385,19 @@ public final class StreamViewModel {
             "Pacing 5s: \(String(describing: self.preferences.pacingMode), privacy: .public) \(Int(pacing.pacingDelayMs.rounded())) ms, late \(pacing.lateFrames) frames"
         )
         #if os(macOS)
-        if preferences.isFrameGenerationEnabled, StreamRenderer.supportsFrameGeneration {
+        if isUsingFrameGeneration {
             renderer.logFrameGeneration()
         }
         #endif
     }
+
+    #if os(macOS)
+    private var isUsingFrameGeneration: Bool {
+        StreamRenderer.supportsFrameGeneration
+            && (preferences.isFrameGenerationEnabled
+                || preferences.isHighRefreshFrameGenerationEnabled)
+    }
+    #endif
 
     private func noteResolution(_ received: CGSize?) {
         guard let received, let quality else { return }

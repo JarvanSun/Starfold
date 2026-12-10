@@ -21,6 +21,12 @@ struct PictureSettingsSection: View {
 
                     Text("settings.picture.frameGeneration.detail")
                 }
+
+                Toggle(isOn: $settingsViewModel.isHighRefreshFrameGenerationEnabled) {
+                    Text("settings.picture.highRefreshFrameGeneration.title")
+
+                    Text("settings.picture.highRefreshFrameGeneration.detail")
+                }
             }
 
             sharpeningSlider

@@ -19,7 +19,9 @@ struct FrameGenerationPlaybackTests {
     @Test
     func presentWhenACutBreaksCadenceThenKeepsThePresentationSpacing() throws {
         // Given
-        let pictures = try [32, 48, 32, 48, 32, 100, 116, 100, 116, 100, 116].map(makePicture)
+        let beforeCut: [UInt8] = [32, 48, 32, 48, 32, 48, 32, 48]
+        let afterCut: [UInt8] = [100, 116, 100, 116, 100, 116]
+        let pictures = try (beforeCut + afterCut).map(makePicture)
         let queue = DispatchQueue(label: "FrameGenerationPlaybackTests.cut")
         let playback = makePlayback(queue: queue, interpolator: FrameInterpolatorStub())
 
@@ -27,41 +29,99 @@ struct FrameGenerationPlaybackTests {
         let times = replay(pictures, on: queue, to: playback, fps: 30)
 
         // Then
-        let lockedTimes = times.dropFirst(4)
+        let lockedTimes = times.dropFirst(beforeCut.count - 1)
         let intervals = zip(lockedTimes.dropFirst(), lockedTimes).map { $0.0 - $0.1 }
         #expect(intervals.allSatisfy { abs($0 - 1.0 / 30) < 0.001 }, "\(intervals)")
     }
 
-    @Test
-    func presentWhenInterpolationKeepsMissingThenLetsRealFramesUseTheOriginalPacing() throws {
+    @Test(arguments: [30, 60])
+    func presentWhenInterpolationKeepsMissingThenLetsRealFramesUseTheOriginalPacing(
+        fps: Int
+    ) throws {
         // Given
         let a = try makePicture(luma: 32)
         let b = try makePicture(luma: 48)
         let pictures = Array(repeating: [a, b], count: 10).flatMap { $0 }
         let queue = DispatchQueue(label: "FrameGenerationPlaybackTests.backoff")
+        let presented = OSAllocatedUnfairLock(initialState: [LastFrame]())
         let interpolator = FrameInterpolatorStub()
-        let playback = makePlayback(queue: queue, interpolator: interpolator)
+        let playback = makePlayback(queue: queue, interpolator: interpolator, presented: presented)
+        playback.setEnabled(forThirtyFPSGames: fps == 30, forSixtyFPSGames: fps == 60)
+        playback.setDisplaySupportsHighRefresh(true)
         let start = CACurrentMediaTime()
 
         // When
-        let times = replay(pictures, on: queue, to: playback, fps: 30, start: start)
+        let times = replay(pictures, on: queue, to: playback, fps: fps, start: start)
 
         // Then
         #expect(interpolator.calls == 6)
+        let output = presented.withLock { $0 }
+        #expect(output.count == pictures.count)
+        #expect(zip(output, pictures).allSatisfy { $0.0.pixelBuffer === $0.1.pixelBuffer })
         let last = try #require(times.last)
-        #expect(abs(last - (start + Double(pictures.count - 1) / 30)) < 0.001)
+        #expect(abs(last - (start + Double(pictures.count - 1) / Double(fps))) < 0.001)
     }
 
-    @Test
-    func presentWhenTheMidpointMissesThenSubmitsTheOriginalRepeatInOrder() throws {
+    @Test(arguments: [30, 60])
+    func presentWhenRetryingAfterMissesThenRestoresBufferGradually(fps: Int) throws {
         // Given
         let a = try makePicture(luma: 32)
         let b = try makePicture(luma: 48)
-        let pictures = [a, a, b, b, a, a, b, b, a]
+        let pictures = Array(repeating: [a, b], count: (6 * fps) / 2).flatMap { $0 }
+        let queue = DispatchQueue(label: "FrameGenerationPlaybackTests.retry")
+        let interpolator = FrameInterpolatorStub()
+        let playback = makePlayback(queue: queue, interpolator: interpolator)
+        playback.setEnabled(forThirtyFPSGames: fps == 30, forSixtyFPSGames: fps == 60)
+        playback.setDisplaySupportsHighRefresh(true)
+
+        // When
+        let times = replay(pictures, on: queue, to: playback, fps: fps)
+
+        // Then
+        #expect(interpolator.calls == 12)
+        let retryTimes = times.dropFirst(5 * fps)
+        let retryIntervals = zip(retryTimes.dropFirst(), retryTimes).map { $0.0 - $0.1 }
+        #expect(retryIntervals.allSatisfy { $0 <= 1.0 / Double(fps) + 0.008_001 })
+    }
+
+    @Test
+    func presentWhenMotionResumesAfterAStillSceneThenRestoresBufferGradually() throws {
+        // Given
+        let a = try makePicture(luma: 32)
+        let b = try makePicture(luma: 48)
+        let midpoint = try makePicture(luma: 40)
+        let moving = Array(repeating: [a, b], count: 6).flatMap { $0 }
+        let still = Array(repeating: b, count: 90)
+        let queue = DispatchQueue(label: "FrameGenerationPlaybackTests.motionResumes")
+        let interpolator = FrameInterpolatorStub { midpoint }
+        let playback = makePlayback(queue: queue, interpolator: interpolator)
+        playback.setEnabled(forThirtyFPSGames: false, forSixtyFPSGames: true)
+        playback.setDisplaySupportsHighRefresh(true)
+        let start = CACurrentMediaTime()
+
+        // When
+        let times = replay(moving + still + moving, on: queue, to: playback, fps: 60, start: start)
+
+        // Then
+        let resumeIndex = moving.count + still.count
+        #expect(abs(times[resumeIndex - 1] - (start + Double(resumeIndex - 1) / 60)) < 0.001)
+        #expect(playback.takeCounters().generated > 6)
+        let intervals = zip(times.dropFirst(), times).map { $0.0 - $0.1 }
+        #expect(intervals.allSatisfy { $0 <= 1.0 / 60 + 0.008_001 })
+    }
+
+    @Test(arguments: [false, true])
+    func presentWhenTheMidpointMissesThenSubmitsTheOriginalRepeatInOrder(highRefresh: Bool) throws {
+        // Given
+        let a = try makePicture(luma: 32)
+        let b = try makePicture(luma: 48)
+        let pictures = [a, a, b, b, a, a, b, b, a, a, b]
         let queue = DispatchQueue(label: "FrameGenerationPlaybackTests.repeat")
         let presented = OSAllocatedUnfairLock(initialState: [LastFrame]())
         let interpolator = FrameInterpolatorStub()
         let playback = makePlayback(queue: queue, interpolator: interpolator, presented: presented)
+        playback.setEnabled(forThirtyFPSGames: true, forSixtyFPSGames: highRefresh)
+        playback.setDisplaySupportsHighRefresh(true)
 
         // When
         _ = replay(pictures, on: queue, to: playback, fps: 60, start: CACurrentMediaTime() + 1)
@@ -78,7 +138,7 @@ struct FrameGenerationPlaybackTests {
         // Given
         let a = try makePicture(luma: 32)
         let b = try makePicture(luma: 48)
-        let pictures = [a, a, b, b, a, a, b, b]
+        let pictures = [a, a, b, b, a, a, b, b, a, a]
         let queue = DispatchQueue(label: "FrameGenerationPlaybackTests.repeatTimeout")
         let presented = OSAllocatedUnfairLock(initialState: [LastFrame]())
         let interpolator = FrameInterpolatorStub()
@@ -96,7 +156,7 @@ struct FrameGenerationPlaybackTests {
         #expect(didPresent)
         #expect(interpolator.calls == 0)
         let output = presented.withLock { $0 }
-        #expect(output.last?.pixelBuffer === b.pixelBuffer)
+        #expect(output.last?.pixelBuffer === a.pixelBuffer)
     }
 
     @Test
@@ -109,6 +169,7 @@ struct FrameGenerationPlaybackTests {
         let presented = OSAllocatedUnfairLock(initialState: [LastFrame]())
         let interpolator = FrameInterpolatorStub()
         let playback = makePlayback(queue: queue, interpolator: interpolator, presented: presented)
+        playback.setDisplaySupportsHighRefresh(true)
 
         // When
         _ = replay(pictures, on: queue, to: playback, fps: 60)
@@ -119,7 +180,83 @@ struct FrameGenerationPlaybackTests {
     }
 
     @Test
-    func presentWhenDisabledDuringInterpolationThenSubmitsOnlyTheOriginal() throws {
+    func presentWhenHighRefreshIsEnabledThenInterleavesMidpointsOnlyOnASupportedDisplay() throws {
+        // Given
+        let a = try makePicture(luma: 32)
+        let b = try makePicture(luma: 48)
+        let midpoint = try makePicture(luma: 40)
+        let pictures = Array(repeating: [a, b], count: 10).flatMap { $0 }
+        let queue = DispatchQueue(label: "FrameGenerationPlaybackTests.highRefresh")
+        let samples = OSAllocatedUnfairLock(initialState: [(LastFrame, CFTimeInterval)]())
+        let interpolator = FrameInterpolatorStub { midpoint }
+        let playback = FrameGenerationPlayback(
+            presenter: SystemVideoPresenter(),
+            queue: queue,
+            interpolator: interpolator,
+            enqueueSample: { buffer, at in
+                let picture = LastFrame(pixelBuffer: buffer)
+                samples.withLock { $0.append((picture, at)) }
+                return true
+            }
+        )
+        playback.setEnabled(forThirtyFPSGames: false, forSixtyFPSGames: true)
+        let start = CACurrentMediaTime() + 1
+
+        // When / Then
+        _ = replay(pictures, on: queue, to: playback, fps: 60, start: start)
+        #expect(interpolator.calls == 0)
+        #expect(samples.withLock { $0.count } == pictures.count)
+        samples.withLock { $0.removeAll() }
+
+        playback.setDisplaySupportsHighRefresh(true)
+        let playbackStart = start + 1
+        let scheduled = replay(pictures, on: queue, to: playback, fps: 60, start: playbackStart)
+        let output = samples.withLock { $0 }
+        #expect(interpolator.calls == pictures.count - 8)
+        let originals = output.filter { $0.0.pixelBuffer !== midpoint.pixelBuffer }
+        #expect(originals.count == pictures.count)
+        #expect(zip(originals, pictures).allSatisfy { $0.0.0.pixelBuffer === $0.1.pixelBuffer })
+        let addedDelays = scheduled.enumerated().map {
+            $0.element - playbackStart - Double($0.offset) / 60
+        }
+        #expect(addedDelays.allSatisfy { $0 <= 0.024_001 })
+        let midpoints = output.filter { $0.0.pixelBuffer === midpoint.pixelBuffer }
+        #expect(interpolator.attempts.count == midpoints.count)
+        for (attempt, sample) in zip(interpolator.attempts, midpoints) {
+            #expect(attempt.deadline <= attempt.arrival + 0.016)
+            #expect(attempt.deadline <= sample.1 - 0.002)
+        }
+        let locked = output.dropFirst(9)
+        let intervals = zip(locked.dropFirst(), locked).map { $0.0.1 - $0.1.1 }
+        #expect(intervals.allSatisfy { abs($0 - 1.0 / 120) < 0.000_001 })
+    }
+
+    @Test(arguments: [30, 60])
+    func presentWhenOnlyHighRefreshIsEnabledThenLeavesThirtyFPSGamesAlone(fps: Int) throws {
+        // Given
+        let a = try makePicture(luma: 32)
+        let b = try makePicture(luma: 48)
+        let pair = fps == 30 ? [a, b] : [a, a, b, b]
+        let pictures = Array(repeating: pair, count: 8).flatMap { $0 }
+        let queue = DispatchQueue(label: "FrameGenerationPlaybackTests.thirtyFPSGame")
+        let presented = OSAllocatedUnfairLock(initialState: [LastFrame]())
+        let interpolator = FrameInterpolatorStub()
+        let playback = makePlayback(queue: queue, interpolator: interpolator, presented: presented)
+        playback.setEnabled(forThirtyFPSGames: false, forSixtyFPSGames: true)
+        playback.setDisplaySupportsHighRefresh(true)
+
+        // When
+        _ = replay(pictures, on: queue, to: playback, fps: fps)
+
+        // Then
+        #expect(interpolator.calls == 0)
+        #expect(presented.withLock { $0.count } == pictures.count)
+    }
+
+    @Test(arguments: [false, true])
+    func presentWhenEligibilityChangesDuringInterpolationThenSubmitsOnlyTheOriginal(
+        highRefresh: Bool
+    ) throws {
         // Given
         let still = try makePicture(luma: 32)
         let original = try makePicture(luma: 48)
@@ -137,30 +274,43 @@ struct FrameGenerationPlaybackTests {
         let presented = OSAllocatedUnfairLock(initialState: [LastFrame]())
         let queue = DispatchQueue(label: "FrameGenerationPlaybackTests.render")
         let playback = makePlayback(queue: queue, interpolator: interpolator, presented: presented)
+        playback.setEnabled(forThirtyFPSGames: !highRefresh, forSixtyFPSGames: highRefresh)
+        playback.setDisplaySupportsHighRefresh(true)
         let start = CACurrentMediaTime()
-        let stillPictureCount = 6
+        let fps = highRefresh ? 60 : 30
+        let leadIn =
+            highRefresh
+            ? [still, original, still, original, still, original, still, original]
+            : Array(repeating: still, count: 8)
         _ = replay(
-            Array(repeating: still, count: stillPictureCount),
+            leadIn,
             on: queue,
             to: playback,
-            fps: 30,
+            fps: fps,
             start: start
         )
         presented.withLock { $0.removeAll() }
 
         // When
         let finished = DispatchSemaphore(value: 0)
+        let next = highRefresh ? still : original
+        let timestamp = UInt32(leadIn.count * (90_000 / fps))
+        let arrival = start + Double(leadIn.count) / Double(fps)
         queue.async {
             _ = submit(
-                original,
-                timestamp: UInt32(stillPictureCount * 3_000),
-                arrival: start + 0.2,
+                next,
+                timestamp: timestamp,
+                arrival: arrival,
                 to: playback
             )
             finished.signal()
         }
         try #require(started.wait(timeout: .now() + 5) == .success)
-        playback.setEnabled(false)
+        if highRefresh {
+            playback.setDisplaySupportsHighRefresh(false)
+        } else {
+            playback.setEnabled(forThirtyFPSGames: false, forSixtyFPSGames: false)
+        }
         mayComplete.signal()
         try #require(finished.wait(timeout: .now() + 5) == .success)
 
@@ -168,7 +318,7 @@ struct FrameGenerationPlaybackTests {
         #expect(returnedMidpoint.wait(timeout: .now()) == .success)
         let output = presented.withLock { $0 }
         #expect(output.count == 1)
-        #expect(output.first?.pixelBuffer === original.pixelBuffer)
+        #expect(output.first?.pixelBuffer === next.pixelBuffer)
     }
 }
 
@@ -188,7 +338,7 @@ private extension FrameGenerationPlaybackTests {
                 return true
             }
         )
-        playback.setEnabled(true)
+        playback.setEnabled(forThirtyFPSGames: true, forSixtyFPSGames: false)
 
         return playback
     }

@@ -39,11 +39,13 @@ final class FrameInterpolator: FrameInterpolating, @unchecked Sendable {
 
     private struct State {
         var format: Format?
+        var targetRate: FrameGenerationRate?
         var isReady = false
         var isBusy = false
     }
 
     private final class Session {
+        let targetRate: FrameGenerationRate
         let processor = VTFrameProcessor()
         let sourcePool: CVPixelBufferPool
         let destinationPool: CVPixelBufferPool
@@ -51,9 +53,15 @@ final class FrameInterpolator: FrameInterpolating, @unchecked Sendable {
         let transfer: VTPixelTransferSession?
         private var lastInput: (original: CVPixelBuffer, converted: CVPixelBuffer)?
 
-        init?(format: Format) {
-            // A full-resolution 1080p pass missed real-time deadlines on the M4 Pro.
-            let scale = min(1, 1280.0 / Double(format.width), 720.0 / Double(format.height))
+        init?(format: Format, targetRate: FrameGenerationRate) {
+            self.targetRate = targetRate
+
+            let sizeLimit = targetRate.processingSizeLimit
+            let scale = min(
+                1,
+                sizeLimit.width / Double(format.width),
+                sizeLimit.height / Double(format.height)
+            )
             let width = Int((Double(format.width) * scale).rounded()) & ~1
             let height = Int((Double(format.height) * scale).rounded()) & ~1
             if #available(macOS 27.0, *) {
@@ -132,11 +140,19 @@ final class FrameInterpolator: FrameInterpolating, @unchecked Sendable {
             return (reference, input)
         }
 
-        func output(_ buffer: CVPixelBuffer) -> CVPixelBuffer? {
+        func output(_ buffer: CVPixelBuffer, matching source: CVPixelBuffer) -> CVPixelBuffer? {
             guard let displayPool else { return buffer }
+            guard let result = converted(buffer, pool: displayPool) else { return nil }
 
-            // Keep real and generated samples at the same size and format.
-            return converted(buffer, pool: displayPool)
+            let key = kCVImageBufferCleanApertureKey
+            var mode = CVAttachmentMode.shouldPropagate
+            if let aperture = CVBufferCopyAttachment(source, key, &mode) {
+                CVBufferSetAttachment(result, key, aperture, mode)
+            } else {
+                CVBufferRemoveAttachment(result, key)
+            }
+
+            return result
         }
 
         private func converted(_ buffer: CVPixelBuffer, pool: CVPixelBufferPool) -> CVPixelBuffer? {
@@ -182,17 +198,18 @@ final class FrameInterpolator: FrameInterpolating, @unchecked Sendable {
         self.metalDevice = metalDevice
     }
 
-    func prepare(_ format: Format) -> Bool {
+    func prepare(_ format: Format, targetRate: FrameGenerationRate) -> Bool {
         let shouldStart = status.withLock { state in
-            guard state.format != format, !state.isBusy else { return false }
+            guard !state.isBusy, state.format != format || state.targetRate != targetRate
+            else { return false }
 
-            state = State(format: format, isBusy: true)
+            state = State(format: format, targetRate: targetRate, isBusy: true)
             return true
         }
         if shouldStart {
             queue.async { [self] in
                 session = nil
-                session = Session(format: format)
+                session = Session(format: format, targetRate: targetRate)
                 status.withLock {
                     $0.isReady = session != nil
                     $0.isBusy = false
@@ -200,7 +217,9 @@ final class FrameInterpolator: FrameInterpolating, @unchecked Sendable {
             }
         }
 
-        return status.withLock { $0.format == format && $0.isReady }
+        return status.withLock {
+            $0.format == format && $0.targetRate == targetRate && $0.isReady
+        }
     }
 
     func generate(
@@ -234,19 +253,33 @@ final class FrameInterpolator: FrameInterpolating, @unchecked Sendable {
                     status.withLock { $0.isBusy = false }
                     finished.signal()
                 }
-                guard let frame, CACurrentMediaTime() < deadline else { return }
+                guard let frame, let session, CACurrentMediaTime() < deadline else { return }
+
+                let usesLowResolutionEnhancement =
+                    enhancement != nil && session.targetRate == .oneHundredTwentyFPS
+                let displayInput =
+                    usesLowResolutionEnhancement
+                    ? frame.pixelBuffer
+                    : session.output(frame.pixelBuffer, matching: current.pixelBuffer)
+                guard let displayInput, CACurrentMediaTime() < deadline else { return }
 
                 let output: CVPixelBuffer
                 if let enhancement {
                     if enhancer == nil { enhancer = FrameEnhancer(metalDevice: metalDevice) }
-                    guard let enhanced = enhancer?.enhance(frame.pixelBuffer, request: enhancement)
+                    guard
+                        let enhanced = enhancer?.enhance(
+                            displayInput,
+                            request: enhancement,
+                            sourceSize: usesLowResolutionEnhancement
+                                ? CGSize(width: format.width, height: format.height) : nil
+                        )
                     else {
                         return
                     }
 
                     output = enhanced
                 } else {
-                    output = frame.pixelBuffer
+                    output = displayInput
                 }
 
                 result.withLock { $0 = LastFrame(pixelBuffer: output) }
@@ -303,16 +336,11 @@ final class FrameInterpolator: FrameInterpolating, @unchecked Sendable {
 
         CVBufferPropagateAttachments(inputs.current, output)
         let destination = LastFrame(pixelBuffer: output)
-        session.processor.process(parameters: parameters) { [self] _, error in
-            queue.async { [self] in
-                let output = error == nil ? sessionOutput(destination) : nil
-                completion(output)
+        session.processor.process(parameters: parameters) { [queue] _, error in
+            queue.async {
+                completion(error == nil ? destination : nil)
             }
         }
-    }
-
-    private func sessionOutput(_ frame: LastFrame) -> LastFrame? {
-        session?.output(frame.pixelBuffer).map { LastFrame(pixelBuffer: $0) }
     }
 }
 #endif

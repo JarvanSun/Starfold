@@ -9,7 +9,7 @@
 import QuartzCore
 
 protocol FrameInterpolating: Sendable {
-    func prepare(_ format: FrameInterpolator.Format) -> Bool
+    func prepare(_ format: FrameInterpolator.Format, targetRate: FrameGenerationRate) -> Bool
     func generate(
         previous: DecodedFrame,
         current: DecodedFrame,

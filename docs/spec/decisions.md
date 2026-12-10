@@ -121,11 +121,17 @@ In StreamKit.
   as transit.
 - **FrameGenerationPlayback**: Keep the current buffering across brief cadence breaks so a cut
   cannot create a fast-then-slow sequence. Six consecutive misses suspend generation for five
-  seconds and let the added buffer drain. A setting change invalidates in-flight midpoints before
-  they reach the display layer.
+  seconds and let the added buffer drain. Refill by at most 8 ms per picture whenever generation
+  starts or resumes, to avoid a long gap. A setting change invalidates in-flight midpoints before
+  they reach the display layer. A midpoint needs both source pictures, so half a source interval
+  has already passed by the time the newer one arrives. For 60→120 FPS, use a deadline no later
+  than 16 ms after the newer picture was decoded and add at most 24 ms of playout delay.
 - **FrameInterpolator**: On an M4 Pro, processing at the full 1080p resolution missed the midpoint
-  deadline. Process at up to 720p and restore the generated picture to the source dimensions.
-  Wait at most 20 ms for a midpoint and allow at most 32 ms of extra playout delay.
+  deadline. Process at up to 720p for 30→60 FPS and up to 360p for 60→120 FPS. For 60→120 FPS
+  with picture enhancements, render the generated picture directly to the enhanced output size
+  to avoid a separate NV12 resize. When restoring source dimensions, copy the original clean
+  aperture: resizing can round its coordinates. Originals keep their full resolution. For
+  30→60 FPS, wait at most 20 ms for a midpoint and allow at most 32 ms of extra playout delay.
 - **StreamRenderer**: `clear()` empties the video layer on the render queue, after any frame being
   drawn, so that frame cannot reappear.
 - **StreamRenderer**: The kept last frame holds one decoder buffer; the platform decides whether
@@ -288,7 +294,8 @@ In `StarfoldMac/`.
 - **StreamStatisticsView**: The panel is `fixedSize`, so the latency divider cannot stretch it
   across the window.
 - **StreamVideoHostView**: A display link asks for 120 Hz on high-refresh screens, so a 60 fps
-  frame waits 4.2 ms on average for a refresh instead of 8.3 ms.
+  frame waits 4.2 ms on average for a refresh instead of 8.3 ms. The 120 FPS generation gate is
+  119 Hz to include nominal 120 Hz modes that run at 119.88 Hz.
 - **StreamKeyboardMonitor**: Keys come from a local event monitor, so they reach the stream while
   overlay controls have focus; Command shortcuts pass to the menu bar.
 - **StreamPictureInPicture**: It is a floating panel holding the stream's own layer, not
