@@ -71,6 +71,7 @@ final class FrameGenerationPlayback: @unchecked Sendable {
     private var repeatID = 0
     private var addedDelay = 0.0
     private var lastEligibleArrival: CFTimeInterval?
+    private var recentPlayoutLead: (lead: CFTimeInterval, arrival: CFTimeInterval)?
     private var consecutiveMisses = 0
     private var retryAt: CFTimeInterval?
     private var lastPresentation: CFTimeInterval?
@@ -166,7 +167,7 @@ final class FrameGenerationPlayback: @unchecked Sendable {
             activeRevision = setting.revision
         }
 
-        let timing = presenter.realFrameTiming(ready)
+        let presentation = presenter.presentationTime(for: ready)
         let isEnabled = setting.isEnabled || setting.isHighRefreshEnabled
         let format = isEnabled ? FrameInterpolator.Format(frame.pixelBuffer) : nil
         if self.format != format {
@@ -180,7 +181,7 @@ final class FrameGenerationPlayback: @unchecked Sendable {
             submitPendingRepeat()
             resetHistory()
             lastEligibleArrival = nil
-            let at = presentationTime(timing.presentation, extraDelay: 0)
+            let at = presentationTime(presentation, extraDelay: 0)
             submitOriginal(output, at: at)
             if isEnabled {
                 counters.withLock {
@@ -205,10 +206,11 @@ final class FrameGenerationPlayback: @unchecked Sendable {
         let canPrepare = action != .original || !setting.isHighRefreshEnabled
         let isReady =
             !isBackingOff && canPrepare && interpolator.prepare(format, targetRate: targetRate)
+        let lead = availablePlayoutLead(presentation: presentation, arrival: ready.arrival)
         let delay: Double
         if isReady, action != .original {
             lastEligibleArrival = ready.arrival
-            delay = targetRate.addedDelay(after: timing.pacingDelay)
+            delay = targetRate.addedDelay(availableLead: lead)
         } else if !isBackingOff, let lastEligibleArrival, ready.arrival - lastEligibleArrival < 1 {
             delay = addedDelay
         } else {
@@ -216,7 +218,7 @@ final class FrameGenerationPlayback: @unchecked Sendable {
             delay = 0
         }
         let scheduledDelay = min(delay, addedDelay + maximumBufferStep)
-        let at = presentationTime(timing.presentation, extraDelay: scheduledDelay)
+        let at = presentationTime(presentation, extraDelay: scheduledDelay)
         lastPicture = Picture(frame: frame, luma: luma, presentAt: at)
         counters.withLock {
             $0.pixelFormat = format.pixelFormat
@@ -264,6 +266,21 @@ final class FrameGenerationPlayback: @unchecked Sendable {
         submitOriginal(output, at: at)
 
         return at
+    }
+
+    private func availablePlayoutLead(
+        presentation: CFTimeInterval,
+        arrival: CFTimeInterval
+    ) -> CFTimeInterval {
+        let observed = max(0, presentation - arrival)
+        var lead = observed
+        if let recentPlayoutLead {
+            let recoveryPerSecond = 0.002
+            let elapsed = max(0, arrival - recentPlayoutLead.arrival)
+            lead = min(observed, recentPlayoutLead.lead + elapsed * recoveryPerSecond)
+        }
+        recentPlayoutLead = (lead, arrival)
+        return lead
     }
 
     private func presentationTime(_ base: CFTimeInterval, extraDelay: Double) -> CFTimeInterval {
@@ -374,6 +391,7 @@ final class FrameGenerationPlayback: @unchecked Sendable {
 
     private func resetHistory() {
         lastPicture = nil
+        recentPlayoutLead = nil
         cadence = FrameGenerationCadence()
     }
 

@@ -69,7 +69,7 @@ public final class SystemVideoPresenter: @unchecked Sendable {
     }
 
     func enqueue(_ pixelBuffer: CVPixelBuffer, timing: DecodedFrameTiming) -> CFTimeInterval {
-        let presentAt = realFrameTiming(timing).presentation
+        let presentAt = presentationTime(for: timing)
 
         return enqueue(pixelBuffer, at: presentAt) ? presentAt : timing.arrival
     }
@@ -86,17 +86,10 @@ public final class SystemVideoPresenter: @unchecked Sendable {
         return true
     }
 
-    func realFrameTiming(
-        _ timing: DecodedFrameTiming
-    ) -> (presentation: CFTimeInterval, pacingDelay: CFTimeInterval) {
+    func presentationTime(for timing: DecodedFrameTiming) -> CFTimeInterval {
         lock.withLock {
-            let presentation =
-                $0.pacer?.presentationTime(
-                    arrival: timing.arrival,
-                    rtp: timing.rtpTimestamp
-                ) ?? timing.arrival
-
-            return (presentation, $0.pacer?.delay ?? 0)
+            $0.pacer?.presentationTime(arrival: timing.arrival, rtp: timing.rtpTimestamp)
+                ?? timing.arrival
         }
     }
 

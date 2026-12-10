@@ -130,6 +130,10 @@ In StreamKit.
   they reach the display layer. A midpoint needs both source pictures, so half a source interval
   has already passed by the time the newer one arrives. For 60→120 FPS, use a deadline no later
   than 16 ms after the newer picture was decoded and add at most 24 ms of playout delay.
+  Only count the time still available between a frame being ready and its paced presentation
+  toward interpolation. Late delivery can consume the pacer's nominal jitter delay. Track drops
+  in available time immediately, and credit increases at 2 ms per second so one early arrival
+  cannot remove the buffer needed by the next frame.
 - **FrameInterpolator**: On an M4 Pro, processing at the full 1080p resolution missed the midpoint
   deadline. Process at up to 720p for 30→60 FPS and up to 360p for 60→120 FPS. With picture
   enhancements, render the generated picture directly to the enhanced output size

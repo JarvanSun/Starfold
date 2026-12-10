@@ -167,6 +167,57 @@ struct FrameGenerationPlaybackTests {
         #expect(playback.takeCounters().real == pictures.count)
     }
 
+    @Test
+    func presentWhenJitterConsumesPacingDelayThenReservesTimeForRepeatReplacement() throws {
+        // Given
+        let a = try makePicture(luma: 32)
+        let b = try makePicture(luma: 48)
+        let midpoint = try makePicture(luma: 40)
+        let presenter = SystemVideoPresenter()
+        presenter.setPacing(.lowLatency)
+        let queue = DispatchQueue(label: "FrameGenerationPlaybackTests.jitter")
+        let submittedMidpoints = OSAllocatedUnfairLock(initialState: [CFTimeInterval]())
+        let playback = FrameGenerationPlayback(
+            presenter: presenter,
+            queue: queue,
+            interpolator: FrameInterpolatorStub { midpoint },
+            enqueueSample: { buffer, at in
+                if buffer === midpoint.pixelBuffer {
+                    submittedMidpoints.withLock { $0.append(at) }
+                }
+                return true
+            }
+        )
+        playback.setEnabled(forThirtyFPSGames: true, forSixtyFPSGames: false)
+        let start = CACurrentMediaTime().rounded(.up) + 1
+
+        // When
+        let arrivals = (0...120).map { index -> CFTimeInterval in
+            let transit = index.isMultiple(of: 2) ? 0.018 : 0.011
+            let jitter = index.isMultiple(of: 60) ? 0 : transit
+            return start + Double(index) / 60 + jitter
+        }
+        queue.sync {
+            for (index, arrival) in arrivals.enumerated() {
+                _ = submit(
+                    index / 2 % 2 == 0 ? a : b,
+                    timestamp: UInt32(index * 1_500),
+                    arrival: arrival,
+                    to: playback
+                )
+            }
+        }
+
+        // Then
+        let midpoints = submittedMidpoints.withLock { $0 }
+        try #require(midpoints.count >= 30)
+        let secondSources = stride(from: 62, through: 120, by: 2).map { arrivals[$0] }
+        let enqueueLead = 0.002
+        let budgets = zip(midpoints.suffix(30), secondSources).map { $0.0 - $0.1 - enqueueLead }
+        #expect(budgets.allSatisfy { $0 >= 0.012 })
+        #expect(playback.takeCounters().addedDelayMs <= 32)
+    }
+
     @Test(arguments: [false, true])
     func presentWhenTheMidpointMissesThenSubmitsTheOriginalRepeatInOrder(highRefresh: Bool) throws {
         // Given

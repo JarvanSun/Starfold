@@ -19,10 +19,10 @@ enum FrameGenerationRate: Sendable {
         }
     }
 
-    func addedDelay(after pacingDelay: CFTimeInterval) -> CFTimeInterval {
+    func addedDelay(availableLead: CFTimeInterval) -> CFTimeInterval {
         switch self {
-        case .sixtyFPS: min(0.032, max(0, 0.040 - pacingDelay))
-        case .oneHundredTwentyFPS: min(0.024, max(0, 0.032 - pacingDelay))
+        case .sixtyFPS: min(0.032, max(0, 0.040 - availableLead))
+        case .oneHundredTwentyFPS: min(0.024, max(0, 0.032 - availableLead))
         }
     }
 
