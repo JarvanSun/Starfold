@@ -162,7 +162,8 @@ A host error becomes one sentence on the step that fixes it (the cases are in
 - **Stream window:** separate, full screen on its own, never restored at launch; only the picture
   and overlays. Quitting mid-stream ends the host session first.
 - **Control bar:** icon-only stream controls. It shows when the pointer moves or the picture
-  starts, and hides with the pointer when it rests.
+  starts, and hides with the pointer when it rests. On supported Macs, the Picture menu includes
+  independent 30→60 and 60→120 FPS frame-generation toggles that stay in sync with Picture settings.
 - **Menu commands:** every stream control is also a menu command, most with a shortcut.
 - **Picture in Picture:** the stream window hides and the picture continues in a floating window
   on every Space. Back to Window or a double-click returns; Disconnect ends the stream; a

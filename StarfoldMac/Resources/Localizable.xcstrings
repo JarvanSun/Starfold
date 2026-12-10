@@ -2347,6 +2347,57 @@
         }
       }
     },
+    "stream.controlBar.picture.frameGeneration.sixtyToOneTwenty" : {
+      "comment" : "In-game Picture menu and Stream menu: toggle to generate 120 FPS from distinct 60 FPS pictures",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "60 → 120 FPS"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "60 → 120 帧/秒"
+          }
+        }
+      }
+    },
+    "stream.controlBar.picture.frameGeneration.thirtyToSixty" : {
+      "comment" : "In-game Picture menu and Stream menu: toggle to generate 60 FPS from 30 FPS gameplay",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30 → 60 FPS"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30 → 60 帧/秒"
+          }
+        }
+      }
+    },
+    "stream.controlBar.picture.frameGeneration.title" : {
+      "comment" : "In-game Picture menu and Stream menu: heading for the two experimental frame-generation toggles",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frame Generation (Experimental)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "帧生成（实验性）"
+          }
+        }
+      }
+    },
     "stream.controlBar.picture.label" : {
       "comment" : "Stream control bar: menu with picture options",
       "localizations" : {

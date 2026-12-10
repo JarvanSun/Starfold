@@ -27,6 +27,8 @@ struct PictureMenu: View {
             sharpeningPicker
 
             pacingPicker
+
+            FrameGenerationMenuSection(settingsViewModel: settingsViewModel)
         } label: {
             Label(String(localized: "stream.controlBar.picture.label"), systemImage: "sparkles.tv")
         }
