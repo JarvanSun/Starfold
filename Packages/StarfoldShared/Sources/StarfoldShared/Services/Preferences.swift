@@ -12,21 +12,6 @@ import XboxKit
 
 @Observable
 public final class Preferences {
-    var tvClean: Bool {
-        didSet { defaults.set(tvClean, for: .tvClean) }
-    }
-    var tvDeband: Bool {
-        didSet { defaults.set(tvDeband, for: .tvDeband) }
-    }
-    var tvTemporal: Bool {
-        didSet { defaults.set(tvTemporal, for: .tvTemporal) }
-    }
-    var tvScale: Bool {
-        didSet { defaults.set(tvScale, for: .tvScale) }
-    }
-    var tvDetail: Bool {
-        didSet { defaults.set(tvDetail, for: .tvDetail) }
-    }
     var consoleQuality: QualityChoice {
         didSet { defaults.set(consoleQuality.storageValue, for: .consoleQuality) }
     }
@@ -59,6 +44,15 @@ public final class Preferences {
     }
     var sharpening: Double {
         didSet { defaults.set(sharpening, for: .sharpening) }
+    }
+    var isDeblockingEnabled: Bool {
+        didSet { defaults.set(isDeblockingEnabled, for: .deblocking) }
+    }
+    var isDebandingEnabled: Bool {
+        didSet { defaults.set(isDebandingEnabled, for: .debanding) }
+    }
+    var isTemporalDenoisingEnabled: Bool {
+        didSet { defaults.set(isTemporalDenoisingEnabled, for: .temporalDenoising) }
     }
     var pictureFit: PictureFit {
         didSet { defaults.set(pictureFit.rawValue, for: .pictureFit) }
@@ -131,8 +125,8 @@ public final class Preferences {
         return id
     }
 
-    public init(defaults: UserDefaults) {
-        let factorySettings = FactorySettings()
+    public init(defaults: UserDefaults, isPictureEnhancedByDefault: Bool = true) {
+        let factorySettings = FactorySettings(isPictureEnhanced: isPictureEnhancedByDefault)
         self.defaults = defaults
         consoleQuality = .init(storageValue: defaults.string(for: .consoleQuality))
         cloudQuality = .init(storageValue: defaults.string(for: .cloudQuality))
@@ -148,11 +142,9 @@ public final class Preferences {
         isFrameGenerationEnabled = defaults.bool(for: .frameGeneration)
         isHighRefreshFrameGenerationEnabled = defaults.bool(for: .highRefreshFrameGeneration)
         sharpening = defaults.object(for: .sharpening) ?? factorySettings.sharpening
-        tvDetail = defaults.bool(for: .tvDetail)
-        tvScale = defaults.bool(for: .tvScale)
-        tvClean = defaults.bool(for: .tvClean)
-        tvDeband = defaults.bool(for: .tvDeband)
-        tvTemporal = defaults.bool(for: .tvTemporal)
+        isDeblockingEnabled = defaults.bool(for: .deblocking)
+        isDebandingEnabled = defaults.bool(for: .debanding)
+        isTemporalDenoisingEnabled = defaults.bool(for: .temporalDenoising)
         shouldShowStatistics = defaults.bool(for: .showStatistics)
         gameLanguage = defaults.string(for: .gameLanguage) ?? ""
         isKeyboardControllerEnabled =
@@ -224,11 +216,6 @@ public final class Preferences {
 
 private enum PreferenceKey: String {
     case lastAccountID
-    case tvClean
-    case tvDeband
-    case tvTemporal
-    case tvScale
-    case tvDetail
     case consoleQuality
     case cloudQuality
     case cellularQuality
@@ -238,6 +225,9 @@ private enum PreferenceKey: String {
     case frameGeneration
     case highRefreshFrameGeneration
     case sharpening
+    case deblocking
+    case debanding
+    case temporalDenoising
     case showStatistics
     case gameLanguage
     case keyboardAsController
@@ -255,15 +245,19 @@ private enum PreferenceKey: String {
 }
 
 private struct FactorySettings {
+    let isPictureEnhanced: Bool
+
     var cellularQuality: QualityChoice { .fixed(.standard) }
 
     var maxBitrateMbps: Int { 0 }
 
     var consoleIdleKeepAlive: ConsoleIdleKeepAlive { .off }
 
-    var isUpscalingEnabled: Bool { true }
+    var isUpscalingEnabled: Bool { isPictureEnhanced }
 
-    var sharpening: Double { 0.3 }
+    var sharpening: Double {
+        isPictureEnhanced ? SharpeningLevel.low.rawValue : SharpeningLevel.off.rawValue
+    }
 
     var isKeyboardControllerEnabled: Bool { true }
 

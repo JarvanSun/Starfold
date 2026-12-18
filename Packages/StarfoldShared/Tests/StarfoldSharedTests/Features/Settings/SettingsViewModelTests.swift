@@ -107,6 +107,23 @@ struct SettingsViewModelTests {
         #expect(settingsViewModel.touchLayoutEditorViewModel == nil)
     }
 
+    @Test(arguments: [(true, 0.3), (false, 0)])
+    func isSharpeningEnabledWhenChangedThenSavesLowOrNoSharpening(
+        isEnabled: Bool,
+        strength: Double
+    ) {
+        // Given
+        let settingsViewModel = makeSettings()
+        settingsViewModel.sharpening = 1
+
+        // When
+        settingsViewModel.isSharpeningEnabled = isEnabled
+
+        // Then
+        #expect(settingsViewModel.sharpening == strength)
+        #expect(settingsViewModel.isSharpeningEnabled == isEnabled)
+    }
+
     @Test(arguments: [true, false])
     func canToneMapHDRThenFollowsTheDisplay(isHDRDisplayAvailable: Bool) {
         // Given
@@ -114,6 +131,8 @@ struct SettingsViewModelTests {
             picture: .init(
                 canFit: true,
                 canEnhance: true,
+                isEnhancedByDefault: true,
+                canGenerateFrames: false,
                 shouldKeepLastFrame: false,
                 isHDRDisplayAvailable: { isHDRDisplayAvailable }
             )
@@ -130,6 +149,8 @@ struct SettingsViewModelTests {
             picture: .init(
                 canFit: false,
                 canEnhance: false,
+                isEnhancedByDefault: true,
+                canGenerateFrames: false,
                 shouldKeepLastFrame: false,
                 isHDRDisplayAvailable: nil
             )
@@ -318,6 +339,8 @@ private extension SettingsViewModelTests {
         picture: PictureCapabilities = .init(
             canFit: true,
             canEnhance: true,
+            isEnhancedByDefault: true,
+            canGenerateFrames: false,
             shouldKeepLastFrame: false,
             isHDRDisplayAvailable: nil
         )

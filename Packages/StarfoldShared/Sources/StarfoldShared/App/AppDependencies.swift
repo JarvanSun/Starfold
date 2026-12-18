@@ -18,7 +18,10 @@ public struct AppDependencies {
 
     public func makeAppViewModel() -> AppViewModel {
         let httpClient = HTTPClient()
-        let preferences = Preferences(defaults: .standard)
+        let preferences = Preferences(
+            defaults: .standard,
+            isPictureEnhancedByDefault: streamPlatform.pictureCapabilities.isEnhancedByDefault
+        )
         let controllers = ControllerHub(
             controllerRouting: streamPlatform.controllerRouting,
             touchControllerCategory: streamPlatform.touchPlatform?.controllerCategory

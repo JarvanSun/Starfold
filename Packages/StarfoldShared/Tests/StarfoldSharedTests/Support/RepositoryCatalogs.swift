@@ -51,7 +51,9 @@ nonisolated private extension RepositoryCatalogs {
     var catalogExtension: String { "xcstrings" }
 
     func relativePath(of url: URL) -> String {
-        let rootPath = root.path(percentEncoded: false)
-        return String(url.path(percentEncoded: false).dropFirst(rootPath.count))
+        let rootComponents = root.resolvingSymlinksInPath().pathComponents
+        let components = url.resolvingSymlinksInPath().pathComponents
+
+        return components.dropFirst(rootComponents.count).joined(separator: "/")
     }
 }

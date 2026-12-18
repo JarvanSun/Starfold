@@ -37,11 +37,9 @@ fragment float4 streamYUVFragment(VertexOut in [[stage_in]],
     return float4(saturate(rgb), 1);
 }
 
-// Metal adaptations and credits: THIRD_PARTY_NOTICES.md.
-// GPUImage LowPassFilter feedback with a per-pixel motion rejection gate.
-fragment float4 streamTemporalFragment(VertexOut in [[stage_in]],
-                                      texture2d<float> current [[texture(0)]],
-                                      texture2d<float> history [[texture(1)]]) {
+fragment float4 streamDenoiseFragment(VertexOut in [[stage_in]],
+                                     texture2d<float> current [[texture(0)]],
+                                     texture2d<float> history [[texture(1)]]) {
     constexpr sampler s(filter::nearest, address::clamp_to_edge);
     float y = current.sample(s,in.uv).r;
     float old = history.sample(s,in.uv).r;
@@ -49,8 +47,6 @@ fragment float4 streamTemporalFragment(VertexOut in [[stage_in]],
     return float4(mix(y,old,weight),0,0,1);
 }
 
-// libvpx vp8_simple_filter: symmetric float correction on decoded 4px boundaries.
-// Extra side-slope test protects thin strokes. No bitstream quantizer is available.
 inline float blockDelta(float outer, float center, float across, float farSide) {
     float jump = across-center;
     float cost = 2.0*abs(jump) + 0.5*abs(outer-farSide);
@@ -61,11 +57,11 @@ inline float blockDelta(float outer, float center, float across, float farSide) 
     return mask * clamp(d,min(0.0,jump*0.35),max(0.0,jump*0.35));
 }
 
-fragment float4 streamTVFragment(VertexOut in [[stage_in]],
-                                 texture2d<float> luma [[texture(0)]],
-                                 texture2d<float> chroma [[texture(1)]],
-                                 constant ColorConversion &conversion [[buffer(0)]],
-                                 constant float4 &controls [[buffer(1)]]) {
+fragment float4 streamFilterFragment(VertexOut in [[stage_in]],
+                                     texture2d<float> luma [[texture(0)]],
+                                     texture2d<float> chroma [[texture(1)]],
+                                     constant ColorConversion &conversion [[buffer(0)]],
+                                     constant float4 &controls [[buffer(1)]]) {
     constexpr sampler s(filter::linear, address::clamp_to_edge);
     float2 stepUV = 1.0 / float2(luma.get_width(), luma.get_height());
     float2 dx = float2(stepUV.x, 0), dy = float2(0, stepUV.y);
@@ -97,8 +93,6 @@ fragment float4 streamTVFragment(VertexOut in [[stage_in]],
         float chromaEdge = smoothstep(0.007,0.028,max(abs(delta.x),abs(delta.y)));
         uv += delta * (0.68 * (1.0-edge) * (1.0-chromaEdge));
     }
-    // Haas / JPulowski Deband.fx: quarter-turn taps with an RMS flatness test.
-    // Source-locked hash avoids changing the noise pattern on stationary frames.
     if (controls.w > 0 && edge < 1.0) {
         uint h = pixel.x * 1597334677u + pixel.y * 3812015801u;
         h = (h ^ (h >> 16u)) * 2246822519u;
@@ -113,7 +107,6 @@ fragment float4 streamTVFragment(VertexOut in [[stage_in]],
         float noise = float(h >> 16u)/65535.0-0.5;
         y += flatness*(0.75*dot(diff,float4(0.25))+noise)/255.0;
     }
-    // Bounded unsharp reconstruction for bilinear upsampling and optional detail.
     float gain = edge * (controls.y + 0.36 * controls.z);
     y = clamp(y + clamp(detail*gain,-0.028,0.028),min(y,low),max(y,high));
     float3 rgb = conversion.matrix * (float3(y,uv) - conversion.offset);

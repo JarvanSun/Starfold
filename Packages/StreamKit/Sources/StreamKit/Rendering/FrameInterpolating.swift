@@ -16,5 +16,6 @@ protocol FrameInterpolating: Sendable {
         enhancement: EnhancementRequest?,
         deadline: CFTimeInterval
     ) -> LastFrame?
+    func release()
 }
 #endif

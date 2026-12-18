@@ -34,6 +34,25 @@ struct FrameGenerationPlaybackTests {
         #expect(intervals.allSatisfy { abs($0 - 1.0 / 30) < 0.001 }, "\(intervals)")
     }
 
+    @Test
+    func presentWhenFrameGenerationIsTurnedOffThenReleasesTheInterpolator() throws {
+        // Given
+        let pictures = try [UInt8](repeating: 32, count: 2).map(makePicture)
+        let queue = DispatchQueue(label: "FrameGenerationPlaybackTests.release")
+        let interpolator = FrameInterpolatorStub()
+        let playback = makePlayback(queue: queue, interpolator: interpolator)
+        _ = replay(pictures, on: queue, to: playback, fps: 30)
+        let releasesWhileOn = interpolator.releases
+
+        // When
+        playback.setEnabled(forThirtyFPSGames: false, forSixtyFPSGames: false)
+        _ = replay(pictures, on: queue, to: playback, fps: 30)
+
+        // Then
+        #expect(releasesWhileOn == 0)
+        #expect(interpolator.releases == 1)
+    }
+
     @Test(arguments: [30, 60])
     func presentWhenInterpolationKeepsMissingThenLetsRealFramesUseTheOriginalPacing(
         fps: Int

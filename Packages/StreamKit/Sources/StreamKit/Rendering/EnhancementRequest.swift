@@ -13,17 +13,23 @@ struct EnhancementRequest {
     let fit: PictureFit
     let isToneMappingHDR: Bool
     let drawableSize: CGSize
-    var cleanBlocks = false
-    var deband = false
-    var temporal = false
+    var isDeblocking = false
+    var isDebanding = false
+    var isDenoising = false
 
-    func tvSize(source: CGSize) -> CGSize {
+    var isFiltering: Bool {
+        isDeblocking || isDebanding || isDenoising || sharpening > 0
+    }
+
+    func filteredSize(source: CGSize) -> CGSize {
         guard isUpscaling, source.width > 0, source.height > 0 else { return source }
+
+        let maximumSize = CGSize(width: 3840, height: 2160)
         let size = PictureGeometry(content: source, container: drawableSize).upscaledSize(for: fit)
-        let scale = min(1, 3840 / size.width, 2160 / size.height)
-        guard size.width * scale > source.width, size.height * scale > source.height else {
-            return source
-        }
+        let scale = min(1, maximumSize.width / size.width, maximumSize.height / size.height)
+        let isLarger = size.width * scale > source.width && size.height * scale > source.height
+        guard isLarger else { return source }
+
         return CGSize(
             width: (size.width * scale).rounded(),
             height: (size.height * scale).rounded()

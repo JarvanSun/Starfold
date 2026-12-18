@@ -90,12 +90,12 @@ endorsed by Microsoft.
 | Cloud quality | Automatic | All |
 | Cellular quality | 720p | iPhone, iPad with cellular |
 | Maximum bitrate | Automatic | All |
-| Remote Play idle keepalive | Xbox Default | Apple TV |
+| Stay Connected When Idle | Xbox Default | Apple TV |
 | MetalFX upscaling | On | Mac |
 | Smooth 30 FPS games (Experimental) | Off | Supported Macs |
 | Smooth 60 FPS games (Experimental) | Off | Supported Macs |
 | Sharpening | Low | Mac |
-| Deblocking, debanding, temporal denoising, light sharpening and spatial upscaling | Off individually | Apple TV |
+| Picture enhancement: reduce blockiness, smooth gradients, reduce noise, sharpen, upscale | Off | Apple TV |
 | Picture Mode | Fit | Mac, Apple TV, iPhone, iPad |
 | HDR tone mapping (only with an HDR screen) | Off | Mac |
 | Buffer | Standard | All |
@@ -111,28 +111,25 @@ endorsed by Microsoft.
   Pass, cloud streams at 1080p, never 1440p.
 - Cellular quality caps both qualities for the whole of a stream that starts on cellular data.
 - Quality and bitrate are fixed per session: changing one mid-stream offers to restart the stream
-  (Mac). Remote Play idle keepalive applies from the next console stream. Every other setting
+  (Mac). Stay Connected When Idle applies from the next console stream. Every other setting
   applies at once; a Buffer switch keeps queued frames.
-- Remote Play idle keepalive holds a console stream for the chosen time after the last controller
-  input: the screen stays awake during the stream and the left stick gets a brief nudge while
-  idle, which a game with a small dead zone may notice. Past that time, or on Xbox Default, the
-  Xbox's idle warning ends the stream. Cloud streams are unaffected.
+- Stay Connected When Idle (idle keepalive) holds a console stream for the chosen time after the
+  last controller input: the screen stays awake during the stream and the left stick gets a brief
+  nudge while idle, which a game with a small dead zone may notice. Past that time, or on Xbox
+  Default, the Xbox's idle warning ends the stream. Cloud streams are unaffected.
+- On Apple TV each picture enhancement is its own switch and runs on the device. With all of
+  them off the stream reaches the screen untouched.
 - The stream is at most 1440p; upscaling renders it at the picture's size on screen. HDR tone
   mapping spreads it over the screen's HDR range and says it is not native HDR.
 - Smooth 30 FPS games adds an intermediate picture between distinct game pictures, targeting
-  60 FPS on screen. It can add input delay. Starfold processes generated frames at up to 720p
-  and keeps the original pictures at their full resolution.
-  It can also replace repeats when the Xbox sends each game picture twice at 60 FPS.
-- Smooth 60 FPS games targets 120 FPS on a 120 Hz or faster display after detecting a sustained
-  run of distinct 60 FPS pictures. It skips repeats, still scenes and cadence breaks. It is
-  independent of Smooth 30 FPS games: a 30 FPS game carried in a 60 FPS stream can be smoothed
-  to 60 FPS by the 30 FPS setting without doubling the repeats. The 60 FPS setting can add
-  input delay, processes generated frames at a lower resolution, and pauses in Picture in Picture.
-- Both settings support 8-bit NV12 streams up to 2560×1440 and show original pictures when
-  generation misses a deadline. After repeated misses, Starfold temporarily pauses frame
-  generation and sheds the additional buffer.
-  Statistics shows the frame rate received from Xbox and separately how many generated frames per
-  second were sent to the display layer.
+  60 FPS on screen, and can replace the repeats when the Xbox sends each picture twice.
+- Smooth 60 FPS games targets 120 FPS on a 120 Hz or faster display once the stream shows a
+  sustained run of distinct 60 FPS pictures. It skips repeats, still scenes and cadence breaks,
+  and pauses in Picture in Picture. The two settings are independent.
+- Both can add input delay, generate at a lower resolution than the stream and keep the original
+  pictures at full resolution. When a generated picture misses its deadline the original is
+  shown; after repeated misses generation pauses for a moment. Statistics shows the frame rate
+  received and, separately, the generated frames sent to the screen.
 - Touch haptics: a tap on a touch control and, with no controller, host rumble play on the device.
 
 ### Statistics

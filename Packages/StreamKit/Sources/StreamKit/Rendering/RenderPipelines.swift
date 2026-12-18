@@ -8,9 +8,9 @@
 import Metal
 
 struct RenderPipelines {
-    let temporal: MTLRenderPipelineState?
-    let tvOutput: MTLRenderPipelineState?
-    let tvInput: MTLRenderPipelineState?
+    let denoise: MTLRenderPipelineState
+    let filterToDisplay: MTLRenderPipelineState
+    let filterToUpscaler: MTLRenderPipelineState
     let rgb: MTLRenderPipelineState
     let pq: MTLRenderPipelineState
     let yuvToTexture: MTLRenderPipelineState
@@ -18,15 +18,9 @@ struct RenderPipelines {
 
     init(device: MTLDevice, library: MTLLibrary) throws {
         let builder = PipelineBuilder(device: device, library: library)
-        #if os(tvOS)
-        temporal = try? builder.renderPipeline(fragment: .temporal, format: .r16Float)
-        tvOutput = try? builder.renderPipeline(fragment: .tv, format: .bgra8Unorm)
-        tvInput = try? builder.renderPipeline(fragment: .tv, format: .rgba16Float)
-        #else
-        temporal = nil
-        tvOutput = nil
-        tvInput = nil
-        #endif
+        denoise = try builder.renderPipeline(fragment: .denoise, format: .r16Float)
+        filterToDisplay = try builder.renderPipeline(fragment: .filter, format: .bgra8Unorm)
+        filterToUpscaler = try builder.renderPipeline(fragment: .filter, format: .rgba16Float)
         rgb = try builder.renderPipeline(fragment: .rgb, format: .bgra8Unorm)
         pq = try builder.renderPipeline(fragment: .toneMapPQ, format: .rgba16Float)
         yuvToTexture = try builder.renderPipeline(fragment: .yuv, format: .rgba16Float)
@@ -35,8 +29,8 @@ struct RenderPipelines {
 }
 
 private enum ShaderFunction: String {
-    case temporal = "streamTemporalFragment"
-    case tv = "streamTVFragment"
+    case denoise = "streamDenoiseFragment"
+    case filter = "streamFilterFragment"
     case vertex = "streamVertex"
     case rgb = "streamRGBFragment"
     case toneMapPQ = "streamToneMapPQFragment"

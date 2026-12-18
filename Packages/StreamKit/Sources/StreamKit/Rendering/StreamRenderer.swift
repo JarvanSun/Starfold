@@ -12,14 +12,6 @@ import Metal
 import QuartzCore
 import os
 
-#if canImport(MetalFX)
-import MetalFX
-#endif
-
-#if os(macOS)
-import VideoToolbox
-#endif
-
 public final class StreamRenderer: VideoFrameReceiving, @unchecked Sendable {
     private struct PendingState {
         var onFirstFrame: (@Sendable () -> Void)?
@@ -35,7 +27,7 @@ public final class StreamRenderer: VideoFrameReceiving, @unchecked Sendable {
         )
         var drawableSize = CGSize.zero
         var displayMs: Double?
-        var pictureEngine: String?
+        var pictureEngine: PictureEngine?
         var upscaledTo: CGSize?
         var lastFrame: LastFrame?
     }
@@ -46,30 +38,22 @@ public final class StreamRenderer: VideoFrameReceiving, @unchecked Sendable {
     private let frameEnhancer: FrameEnhancer
     private let queue = DispatchQueue(label: "StreamKit.render", qos: .userInteractive)
     private let lock = OSAllocatedUnfairLock<PendingState>(initialState: PendingState())
+    private let log = Logger(category: .render)
 
     #if os(macOS)
     private let frameGeneration: FrameGenerationPlayback
-
-    public static let supportsFrameGeneration = VTLowLatencyFrameInterpolationConfiguration
-        .isSupported
-
-    public var generatedFramesPerSecond: Double {
-        frameGeneration.generatedFramesPerSecond
-    }
-
     #endif
 
-    public var pictureEngine: String? { lock.withLock { $0.pictureEngine } }
-
-    public static var supportsTVMetalFX: Bool {
-        #if os(tvOS) && canImport(MetalFX)
-        guard #available(tvOS 27.2, *), let device = MTLCreateSystemDefaultDevice() else {
-            return false
-        }
-        return MTLFXSpatialScalerDescriptor.supportsDevice(device)
+    public var generatedFramesPerSecond: Double? {
+        #if os(macOS)
+        frameGeneration.generatedFramesPerSecond
         #else
-        return false
+        nil
         #endif
+    }
+
+    public var pictureEngine: PictureEngine? {
+        lock.withLock { $0.pictureEngine }
     }
 
     public var upscaledTo: CGSize? {
@@ -110,24 +94,27 @@ public final class StreamRenderer: VideoFrameReceiving, @unchecked Sendable {
         lock.withLock { $0.enhancements = enhancements }
     }
 
-    #if os(macOS)
     public func setFrameGenerationEnabled(forThirtyFPSGames: Bool, forSixtyFPSGames: Bool) {
+        #if os(macOS)
         frameGeneration.setEnabled(
-            forThirtyFPSGames: forThirtyFPSGames && Self.supportsFrameGeneration,
-            forSixtyFPSGames: forSixtyFPSGames && Self.supportsFrameGeneration
+            forThirtyFPSGames: forThirtyFPSGames,
+            forSixtyFPSGames: forSixtyFPSGames
         )
-    }
-
-    public func setDisplaySupportsHighRefresh(_ supportsHighRefresh: Bool) {
-        frameGeneration.setDisplaySupportsHighRefresh(supportsHighRefresh)
+        #endif
     }
 
     public func logFrameGeneration() {
+        #if os(macOS)
         let counters = frameGeneration.takeCounters()
-        let log = Logger(category: .render)
         log.info(
             "Frame generation 5s: real \(counters.real), generated \(counters.generated), missed \(counters.missed), extra delay \(counters.addedDelayMs, format: .fixed(precision: 1)) ms, input/output interval \(counters.inputIntervalMs, format: .fixed(precision: 1))/\(counters.outputIntervalMs, format: .fixed(precision: 1)) ms, luma difference \(counters.lumaDifference, format: .fixed(precision: 1)), pixel format \(counters.pixelFormat, format: .hex)"
         )
+        #endif
+    }
+
+    #if os(macOS)
+    public func setDisplaySupportsHighRefresh(_ supportsHighRefresh: Bool) {
+        frameGeneration.setDisplaySupportsHighRefresh(supportsHighRefresh)
     }
     #endif
 
@@ -144,21 +131,22 @@ public final class StreamRenderer: VideoFrameReceiving, @unchecked Sendable {
         }
 
         #if os(tvOS)
-        let process = lock.withLock { state in
-            let e = state.enhancements
-            return e.isUpscaling || e.cleanBlocks || e.deband || e.temporal || e.sharpening > 0
-                || state.isDrainScheduled
+        let needsRenderQueue = lock.withLock {
+            $0.enhancements.isFiltering || $0.isDrainScheduled
         }
-        if process {
+        guard !needsRenderQueue else {
             schedule(DecodedFrame(pixelBuffer: pixelBuffer, timing: timing))
+
             return
         }
+
         lock.withLock {
             $0.pictureEngine = nil
             $0.upscaledTo = nil
         }
         let shownAt = systemVideoPresenter.enqueue(pixelBuffer, timing: timing)
         recordDisplayLatency((shownAt - timing.arrival) * 1000)
+
         fireFirstFrame()
         #elseif os(visionOS)
         let shownAt = systemVideoPresenter.enqueue(pixelBuffer, timing: timing)
@@ -248,18 +236,17 @@ public final class StreamRenderer: VideoFrameReceiving, @unchecked Sendable {
         hadQueueDrop: Bool
     ) {
         #if os(tvOS)
-        let pixelBuffer = frame.pixelBuffer
         let request = EnhancementRequest(
             isUpscaling: enhancements.isUpscaling,
             sharpening: enhancements.sharpening,
             fit: enhancements.fit,
             isToneMappingHDR: false,
             drawableSize: drawableSize,
-            cleanBlocks: enhancements.cleanBlocks,
-            deband: enhancements.deband,
-            temporal: enhancements.temporal
+            isDeblocking: enhancements.isDeblocking,
+            isDebanding: enhancements.isDebanding,
+            isDenoising: enhancements.isDenoising
         )
-        let output = frameEnhancer.enhanceTV(pixelBuffer, request: request) ?? pixelBuffer
+        let output = frameEnhancer.filter(frame.pixelBuffer, request: request) ?? frame.pixelBuffer
         lock.withLock { $0.pictureEngine = frameEnhancer.activeEngine }
         #else
         let request = enhancementRequest(enhancements, drawableSize: drawableSize)
@@ -277,8 +264,8 @@ public final class StreamRenderer: VideoFrameReceiving, @unchecked Sendable {
         } else {
             output = frame.pixelBuffer
         }
-
         #endif
+
         recordUpscaledSize(of: output, from: frame.pixelBuffer)
 
         let ready = DecodedFrameTiming(

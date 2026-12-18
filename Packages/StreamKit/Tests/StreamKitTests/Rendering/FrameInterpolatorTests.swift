@@ -12,13 +12,14 @@ import Foundation
 import Metal
 import QuartzCore
 import Testing
+import VideoToolbox
 
 @testable import StreamKit
 
 struct FrameInterpolatorTests {
     @Test(
         .enabled(
-            if: StreamRenderer.supportsFrameGeneration,
+            if: VTLowLatencyFrameInterpolationConfiguration.isSupported,
             "needs VideoToolbox frame interpolation"
         ),
         arguments: [
@@ -60,7 +61,8 @@ struct FrameInterpolatorTests {
         )
         let format = try #require(FrameInterpolator.Format(current.pixelBuffer))
 
-        let isReady = await Eventually(timeout: .seconds(5)).holds {
+        let hardwareWarmUpAllowance: CFTimeInterval = 10
+        let isReady = await Eventually(timeout: .seconds(hardwareWarmUpAllowance)).holds {
             interpolator.prepare(format, targetRate: targetRate)
         }
         try #require(isReady)
@@ -80,7 +82,7 @@ struct FrameInterpolatorTests {
                 previous: previous,
                 current: current,
                 enhancement: nil,
-                deadline: CACurrentMediaTime() + 1
+                deadline: CACurrentMediaTime() + hardwareWarmUpAllowance
             )
         )
 
@@ -120,10 +122,68 @@ struct FrameInterpolatorTests {
                 previous: current,
                 current: next,
                 enhancement: request,
-                deadline: CACurrentMediaTime() + 1
+                deadline: CACurrentMediaTime() + hardwareWarmUpAllowance
             )
         )
         try expectMatchingFormat(enhancedOutput.pixelBuffer, source: enhancedSource)
+    }
+
+    @Test(
+        .enabled(
+            if: VTLowLatencyFrameInterpolationConfiguration.isSupported,
+            "needs VideoToolbox frame interpolation"
+        )
+    )
+    func releaseThenTheNextPrepareBuildsAWorkingSessionAgain() async throws {
+        // Given
+        let device = try #require(MTLCreateSystemDefaultDevice())
+        let interpolator = FrameInterpolator(metalDevice: device)
+        let pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
+        let previous = try makeFrame(
+            width: 1280,
+            height: 720,
+            pixelFormat: pixelFormat,
+            rtp: 0,
+            barX: 180
+        )
+        let current = try makeFrame(
+            width: 1280,
+            height: 720,
+            pixelFormat: pixelFormat,
+            rtp: 3_000,
+            barX: 210
+        )
+        let format = try #require(FrameInterpolator.Format(current.pixelBuffer))
+        let hardwareWarmUpAllowance: CFTimeInterval = 10
+        let ready = Eventually(timeout: .seconds(hardwareWarmUpAllowance))
+        try #require(await ready.holds { interpolator.prepare(format, targetRate: .sixtyFPS) })
+        let first = interpolator.generate(
+            previous: previous,
+            current: current,
+            enhancement: nil,
+            deadline: CACurrentMediaTime() + hardwareWarmUpAllowance
+        )
+
+        // When
+        interpolator.release()
+        let afterRelease = interpolator.generate(
+            previous: previous,
+            current: current,
+            enhancement: nil,
+            deadline: CACurrentMediaTime() + hardwareWarmUpAllowance
+        )
+        try #require(await ready.holds { interpolator.prepare(format, targetRate: .sixtyFPS) })
+        let second = interpolator.generate(
+            previous: previous,
+            current: current,
+            enhancement: nil,
+            deadline: CACurrentMediaTime() + hardwareWarmUpAllowance
+        )
+
+        // Then
+        #expect(first != nil)
+        #expect(afterRelease == nil)
+        #expect(second != nil)
     }
 
     @Test

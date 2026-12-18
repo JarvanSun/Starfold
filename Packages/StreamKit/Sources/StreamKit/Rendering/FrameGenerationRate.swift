@@ -20,16 +20,34 @@ enum FrameGenerationRate: Sendable {
     }
 
     func addedDelay(availableLead: CFTimeInterval) -> CFTimeInterval {
-        switch self {
-        case .sixtyFPS: min(0.032, max(0, 0.040 - availableLead))
-        case .oneHundredTwentyFPS: min(0.024, max(0, 0.032 - availableLead))
-        }
+        min(maximumAddedDelay, max(0, neededLead - availableLead))
     }
 
     func interpolationTimeLimit(decoderArrival: CFTimeInterval) -> CFTimeInterval {
         switch self {
-        case .sixtyFPS: CACurrentMediaTime() + 0.020
-        case .oneHundredTwentyFPS: decoderArrival + 0.016
+        case .sixtyFPS: CACurrentMediaTime() + interpolationBudget
+        case .oneHundredTwentyFPS: decoderArrival + interpolationBudget
+        }
+    }
+
+    private var maximumAddedDelay: CFTimeInterval {
+        switch self {
+        case .sixtyFPS: 0.032
+        case .oneHundredTwentyFPS: 0.024
+        }
+    }
+
+    private var neededLead: CFTimeInterval {
+        switch self {
+        case .sixtyFPS: 0.040
+        case .oneHundredTwentyFPS: 0.032
+        }
+    }
+
+    private var interpolationBudget: CFTimeInterval {
+        switch self {
+        case .sixtyFPS: 0.020
+        case .oneHundredTwentyFPS: 0.016
         }
     }
 }
