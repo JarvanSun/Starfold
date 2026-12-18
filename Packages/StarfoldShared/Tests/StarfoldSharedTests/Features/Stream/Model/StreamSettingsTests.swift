@@ -80,11 +80,51 @@ struct StreamSettingsTests {
             StreamSettings(target: livingRoom, preferences: preferences).maxBitrateKbps == expected
         )
     }
+
+    @Test
+    func idleKeepAliveLimitWhenConsoleThenIsTheChosenTime() {
+        // Given
+        let preferences = makePreferences()
+
+        // When
+        preferences.consoleIdleKeepAlive = .thirtyMinutes
+
+        // Then
+        let settings = StreamSettings(target: livingRoom, preferences: preferences)
+        #expect(settings.idleKeepAliveLimit == .seconds(30 * 60))
+    }
+
+    @Test
+    func idleKeepAliveLimitWhenOffThenIsNil() {
+        // Given / When
+        let preferences = makePreferences()
+
+        // Then
+        #expect(
+            StreamSettings(target: livingRoom, preferences: preferences).idleKeepAliveLimit == nil
+        )
+    }
+
+    @Test
+    func idleKeepAliveLimitWhenCloudThenIsNil() {
+        // Given
+        let preferences = makePreferences()
+
+        // When
+        preferences.consoleIdleKeepAlive = .thirtyMinutes
+
+        // Then
+        #expect(StreamSettings(target: halo, preferences: preferences).idleKeepAliveLimit == nil)
+    }
 }
 
 private extension StreamSettingsTests {
     var livingRoom: StreamTarget {
         .console(id: "X", name: "Living room")
+    }
+
+    var halo: StreamTarget {
+        .cloud(titleID: "HALO", name: "Halo")
     }
 
     func makePreferences() -> Preferences {

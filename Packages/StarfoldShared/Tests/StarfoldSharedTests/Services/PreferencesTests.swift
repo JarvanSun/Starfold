@@ -24,6 +24,7 @@ struct PreferencesTests {
         #expect(preferences.cloudQuality == .automatic)
         #expect(preferences.cellularQuality == .fixed(.standard))
         #expect(preferences.maxBitrateMbps == 0)
+        #expect(preferences.consoleIdleKeepAlive == .off)
         #expect(preferences.isUpscalingEnabled)
         #expect(!preferences.isFrameGenerationEnabled)
         #expect(!preferences.isHighRefreshFrameGenerationEnabled)
@@ -49,6 +50,7 @@ struct PreferencesTests {
         preferences.cloudQuality = .fixed(.standard)
         preferences.cellularQuality = .automatic
         preferences.maxBitrateMbps = 40
+        preferences.consoleIdleKeepAlive = .thirtyMinutes
         preferences.isUpscalingEnabled = false
         preferences.isFrameGenerationEnabled = true
         preferences.isHighRefreshFrameGenerationEnabled = true
@@ -73,6 +75,7 @@ struct PreferencesTests {
         #expect(relaunched.cloudQuality == .fixed(.standard))
         #expect(relaunched.cellularQuality == .automatic)
         #expect(relaunched.maxBitrateMbps == 40)
+        #expect(relaunched.consoleIdleKeepAlive == .thirtyMinutes)
         #expect(!relaunched.isUpscalingEnabled)
         #expect(relaunched.isFrameGenerationEnabled)
         #expect(relaunched.isHighRefreshFrameGenerationEnabled)

@@ -34,9 +34,6 @@ public actor StreamController {
     private var isConnected = false
     private var keepAliveInterval: Duration = .seconds(20)
     private var isSendingKeepAlive = false
-    private var lastIdleKeepAlive: ContinuousClock.Instant?
-    private var streamingSince: ContinuousClock.Instant?
-    private var idleKeepAliveTask: Task<Void, Never>?
     private var statisticsCollector = StatisticsCollector()
     private var startedAt = ContinuousClock.now
 
@@ -74,7 +71,6 @@ public actor StreamController {
 
             try await connect(peerConnection: peerConnection, offer: try await offer)
 
-            streamingSince = .now
             setPhase(.streaming)
 
             startKeepAlive()
@@ -318,12 +314,9 @@ public actor StreamController {
         }
     }
 
-    public nonisolated var keepsDisplayAwake: Bool { inputState.keepsDisplayAwake() }
-
     private func startKeepAlive() {
-        if case .console = target, let policy = options.consoleIdleKeepAlive {
-            inputState.configureIdle(policy)
-        }
+        inputState.startIdleKeepAlive(limit: options.idleKeepAliveLimit)
+
         let interval = keepAliveInterval
         periodicTasks.append(
             Task { [weak self] in
@@ -338,28 +331,14 @@ public actor StreamController {
     }
 
     private func handleIdleWarning() async {
-        guard case .console = target, let policy = options.consoleIdleKeepAlive else {
+        guard inputState.answerIdleWarning() else {
             await stop(reason: .hostEnded)
+
             return
         }
-        guard let streamingSince, case .streaming = phase else { return }
-        inputState.idleWarning()
-        guard !isSendingKeepAlive else { return }
 
-        let now = ContinuousClock.now
-        let lastActivity = max(streamingSince, inputState.lastGamepadActivity ?? streamingSince)
-        let minimumWarningInterval = Duration.seconds(3)
-        guard policy.allowsKeepAlive(idleFor: lastActivity.duration(to: now)),
-            lastIdleKeepAlive.map({ $0.duration(to: now) >= minimumWarningInterval }) ?? true
-        else { return }
-
-        lastIdleKeepAlive = now
-        log.info("Xbox idle warning: requesting console keepalive")
-        idleKeepAliveTask = Task { [weak self] in
-            guard let self else { return }
-
-            await self.sendKeepAlive()
-        }
+        log.info("Xbox idle warning: requesting a keepalive")
+        periodicTasks.append(Task { [weak self] in await self?.sendKeepAlive() })
     }
 
     private func sendKeepAlive() async {
@@ -372,7 +351,7 @@ public actor StreamController {
         } catch let error as XboxHTTPError where error.isSessionGone {
             await stop(reason: .hostEnded)
         } catch {
-            // A transient keepalive failure can be retried on the next pulse.
+            log.debug("Keepalive failed: \(String(describing: error))")
         }
     }
 
@@ -411,9 +390,7 @@ public actor StreamController {
         }
 
         periodicTasks.removeAll()
-        inputState.configureIdle(.system)
-        idleKeepAliveTask?.cancel()
-        idleKeepAliveTask = nil
+        inputState.startIdleKeepAlive(limit: nil)
 
         resolveConnection(.failure(CancellationError()))
 

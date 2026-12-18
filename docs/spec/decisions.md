@@ -75,6 +75,9 @@ In StreamKit.
 - **InputState**: A Guide pulse rides on its slot even with no controller connected.
 - **InputState**: A press latched between two samples takes the physicality of the state sent
   with it, so a touch tap shorter than one send round reports as physical.
+- **IdleKeepAlive**: Slot 0 stays announced while idle keepalive runs, even after its controller
+  leaves, because a controller sleeps long before the longest keepalive ends; the host hears of the
+  removal once keepalive ends.
 - **GamepadRouter**: Deliveries run under the lock in change order, so an older state never
   overtakes a newer one; destinations only record and wake the input thread.
 - **GamepadRouter**: Slot 0 always gets a state, because the host is told about it at connect;

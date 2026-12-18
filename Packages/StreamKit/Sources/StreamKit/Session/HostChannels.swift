@@ -94,7 +94,8 @@ struct HostChannels {
         case .dialog(let request): [.update(.dialog(request))]
         case .dialogCancelled(let id): [.update(.dialogDismissed(id: id))]
         case .serverDisconnect: [.end(.hostEnded)]
-        case .serverIdleWarning: [.idleWarning]
+        case .serverIdleWarning:
+            options.idleKeepAliveLimit == nil ? [.end(.hostEnded)] : [.idleWarning]
         case .touchControls(let command): [.update(.touchControls(command))]
         case .runningTitle(let title): [.update(.runningTitle(title))]
         }

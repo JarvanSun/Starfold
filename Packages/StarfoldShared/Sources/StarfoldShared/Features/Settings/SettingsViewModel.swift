@@ -164,6 +164,10 @@ public final class SettingsViewModel {
         [automaticBitrate, 10, 20, 30, 40, 60, 80]
     }
 
+    public var consoleIdleKeepAliveChoices: [ConsoleIdleKeepAlive] {
+        ConsoleIdleKeepAlive.allCases
+    }
+
     public var gameLanguages: [String] {
         [
             systemGameLanguage,

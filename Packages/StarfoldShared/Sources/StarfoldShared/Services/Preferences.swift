@@ -140,8 +140,10 @@ public final class Preferences {
             defaults.string(for: .cellularQuality).map(QualityChoice.init(storageValue:))
             ?? factorySettings.cellularQuality
         maxBitrateMbps = defaults.object(for: .maxBitrate) ?? factorySettings.maxBitrateMbps
-        let idleMinutes: Int = defaults.object(for: .consoleIdleKeepAlive) ?? 0
-        consoleIdleKeepAlive = ConsoleIdleKeepAlive(rawValue: idleMinutes) ?? .system
+        let storedIdleMinutes: Int? = defaults.object(for: .consoleIdleKeepAlive)
+        consoleIdleKeepAlive =
+            storedIdleMinutes.flatMap(ConsoleIdleKeepAlive.init(rawValue:))
+            ?? factorySettings.consoleIdleKeepAlive
         isUpscalingEnabled = defaults.object(for: .upscaling) ?? factorySettings.isUpscalingEnabled
         isFrameGenerationEnabled = defaults.bool(for: .frameGeneration)
         isHighRefreshFrameGenerationEnabled = defaults.bool(for: .highRefreshFrameGeneration)
@@ -256,6 +258,8 @@ private struct FactorySettings {
     var cellularQuality: QualityChoice { .fixed(.standard) }
 
     var maxBitrateMbps: Int { 0 }
+
+    var consoleIdleKeepAlive: ConsoleIdleKeepAlive { .off }
 
     var isUpscalingEnabled: Bool { true }
 
