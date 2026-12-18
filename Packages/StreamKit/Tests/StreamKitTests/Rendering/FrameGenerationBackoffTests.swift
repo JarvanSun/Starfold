@@ -30,7 +30,7 @@ struct FrameGenerationBackoffTests {
         var backoff = FrameGenerationBackoff()
 
         // When
-        (1...6).forEach { _ in _ = backoff.recordMiss(at: 10) }
+        for _ in 1...6 { _ = backoff.recordMiss(at: 10) }
 
         // Then
         #expect(backoff.isActive(at: time) == isActive)
@@ -40,7 +40,7 @@ struct FrameGenerationBackoffTests {
     func forgetMissesThenStartsTheCountAgain() {
         // Given
         var backoff = FrameGenerationBackoff()
-        (1...5).forEach { _ in _ = backoff.recordMiss(at: 10) }
+        for _ in 1...5 { _ = backoff.recordMiss(at: 10) }
 
         // When
         backoff.forgetMisses()

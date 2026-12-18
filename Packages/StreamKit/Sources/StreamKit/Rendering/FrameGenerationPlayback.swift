@@ -122,6 +122,7 @@ final class FrameGenerationPlayback: @unchecked Sendable {
         lastPresentation = nil
         lastEnqueuedAt = nil
         counters.withLock { $0 = FrameGenerationCounters() }
+        interpolator.release()
     }
 
     func noteQueueDrop() {
@@ -136,16 +137,19 @@ final class FrameGenerationPlayback: @unchecked Sendable {
         ready: DecodedFrameTiming
     ) -> CFTimeInterval {
         let setting = control.withLock { $0 }
+        let isEnabled = setting.isEnabled || setting.isHighRefreshEnabled
         if activeRevision != setting.revision {
             submitPendingRepeat()
             resetHistory()
             lastEligibleArrival = nil
             backoff = FrameGenerationBackoff()
             activeRevision = setting.revision
+            if !isEnabled {
+                interpolator.release()
+            }
         }
 
         let presentation = presenter.presentationTime(for: ready)
-        let isEnabled = setting.isEnabled || setting.isHighRefreshEnabled
         let format = isEnabled ? FrameInterpolator.Format(frame.pixelBuffer) : nil
         if self.format != format {
             submitPendingRepeat()

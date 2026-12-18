@@ -151,6 +151,14 @@ final class FrameInterpolator: FrameInterpolating, @unchecked Sendable {
         return result.withLock { $0 }
     }
 
+    func release() {
+        status.withLock { $0 = State() }
+        queue.async { [self] in
+            session = nil
+            enhancer = nil
+        }
+    }
+
     private func interpolate(
         previous: DecodedFrame,
         current: DecodedFrame,

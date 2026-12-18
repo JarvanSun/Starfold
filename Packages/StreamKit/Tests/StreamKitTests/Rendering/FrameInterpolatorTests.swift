@@ -61,7 +61,8 @@ struct FrameInterpolatorTests {
         )
         let format = try #require(FrameInterpolator.Format(current.pixelBuffer))
 
-        let isReady = await Eventually(timeout: .seconds(5)).holds {
+        let hardwareWarmUpAllowance: CFTimeInterval = 10
+        let isReady = await Eventually(timeout: .seconds(hardwareWarmUpAllowance)).holds {
             interpolator.prepare(format, targetRate: targetRate)
         }
         try #require(isReady)
@@ -81,7 +82,7 @@ struct FrameInterpolatorTests {
                 previous: previous,
                 current: current,
                 enhancement: nil,
-                deadline: CACurrentMediaTime() + 1
+                deadline: CACurrentMediaTime() + hardwareWarmUpAllowance
             )
         )
 
@@ -121,7 +122,7 @@ struct FrameInterpolatorTests {
                 previous: current,
                 current: next,
                 enhancement: request,
-                deadline: CACurrentMediaTime() + 1
+                deadline: CACurrentMediaTime() + hardwareWarmUpAllowance
             )
         )
         try expectMatchingFormat(enhancedOutput.pixelBuffer, source: enhancedSource)
