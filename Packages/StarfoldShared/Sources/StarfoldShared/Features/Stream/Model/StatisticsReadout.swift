@@ -52,6 +52,7 @@ public struct StatisticsReadout {
         case .dynamicRange: toneMapping
         case .lowered: loweredFrom.map(lowered(from:))
         case .frameRate: statistics.framesPerSecond.map(frameRate(_:))
+        case .generatedFrames: statistics.generatedFramesPerSecond.map(frameRate(_:))
         case .bitrate: statistics.bitrateMbps.map(bitrate(_:))
         case .network: network
         case .roundTrip: statistics.roundTripMs.map(duration(_:))

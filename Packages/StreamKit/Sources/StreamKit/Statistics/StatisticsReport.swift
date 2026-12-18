@@ -34,6 +34,9 @@ public struct StatisticsReport: Sendable {
         lines.append(
             "Frame rate: " + (statistics.framesPerSecond.map { "\(Int($0.rounded())) fps" } ?? "–")
         )
+        if let generated = statistics.generatedFramesPerSecond {
+            lines.append("Generated frames: \(Int(generated.rounded())) fps")
+        }
         lines.append(
             "Bitrate: " + (statistics.bitrateMbps.map { String(format: "%.1f Mbps", $0) } ?? "–")
         )

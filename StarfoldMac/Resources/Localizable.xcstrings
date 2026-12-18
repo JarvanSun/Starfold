@@ -1565,6 +1565,74 @@
         }
       }
     },
+    "settings.picture.frameGeneration.detail" : {
+      "comment" : "Settings, Picture: supported resolution and input-latency tradeoff for interpolating extra frames",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generates extra frames in supported streams up to 1440p. May add input delay."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "为最高 1440p 的受支持串流生成额外画面帧，可能增加输入延迟。"
+          }
+        }
+      }
+    },
+    "settings.picture.frameGeneration.title" : {
+      "comment" : "Settings, Picture: toggle for experimental frame interpolation",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Smooth 30 FPS games (Experimental)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "平滑 30 FPS 游戏画面（实验性）"
+          }
+        }
+      }
+    },
+    "settings.picture.highRefreshFrameGeneration.detail" : {
+      "comment" : "Settings, Picture: display and stream requirements and input-latency tradeoff for 120 FPS interpolation",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Targets 120 FPS in supported streams up to 1440p. Requires a 120 Hz or faster display and may add input delay."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "为最高 1440p 的受支持串流提供最高 120 FPS 的画面。需要 120 Hz 或更高刷新率的显示器，可能增加输入延迟。"
+          }
+        }
+      }
+    },
+    "settings.picture.highRefreshFrameGeneration.title" : {
+      "comment" : "Settings, Picture: toggle for experimental 60-to-120 FPS frame interpolation",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Smooth 60 FPS games (Experimental)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "平滑 60 FPS 游戏画面（实验性）"
+          }
+        }
+      }
+    },
     "settings.picture.pictureMode" : {
       "comment" : "Settings, Picture: picker for fit, fill or scale",
       "localizations" : {
@@ -2275,6 +2343,57 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "缓冲"
+          }
+        }
+      }
+    },
+    "stream.controlBar.picture.frameGeneration.sixtyToOneTwenty" : {
+      "comment" : "In-game Picture menu and Stream menu: toggle to generate 120 FPS from distinct 60 FPS pictures",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "60 → 120 FPS"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "60 → 120 帧/秒"
+          }
+        }
+      }
+    },
+    "stream.controlBar.picture.frameGeneration.thirtyToSixty" : {
+      "comment" : "In-game Picture menu and Stream menu: toggle to generate 60 FPS from 30 FPS gameplay",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30 → 60 FPS"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30 → 60 帧/秒"
+          }
+        }
+      }
+    },
+    "stream.controlBar.picture.frameGeneration.title" : {
+      "comment" : "In-game Picture menu and Stream menu: heading for the two experimental frame-generation toggles",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frame Generation (Experimental)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "帧生成（实验性）"
           }
         }
       }

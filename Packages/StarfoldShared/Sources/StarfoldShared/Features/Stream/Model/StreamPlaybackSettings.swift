@@ -13,6 +13,10 @@ struct StreamPlaybackSettings: Equatable, Sendable {
     let pacing: PacingMode
     let fit: PictureFit
     let isUpscalingEnabled: Bool
+    #if os(macOS)
+    let isFrameGenerationEnabled: Bool
+    let isHighRefreshFrameGenerationEnabled: Bool
+    #endif
     let sharpening: Double
     let isToneMappingEnabled: Bool
     let soundStage: SoundStage
@@ -62,6 +66,10 @@ struct StreamPlaybackSettings: Equatable, Sendable {
         pacing = preferences.pacingMode
         fit = preferences.pictureFit
         isUpscalingEnabled = preferences.isUpscalingEnabled
+        #if os(macOS)
+        isFrameGenerationEnabled = preferences.isFrameGenerationEnabled
+        isHighRefreshFrameGenerationEnabled = preferences.isHighRefreshFrameGenerationEnabled
+        #endif
         sharpening = preferences.sharpening
         isToneMappingEnabled = preferences.isHDRToneMappingEnabled
         soundStage = preferences.soundStage

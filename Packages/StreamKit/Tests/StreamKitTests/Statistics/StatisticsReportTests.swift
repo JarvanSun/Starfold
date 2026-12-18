@@ -34,6 +34,18 @@ struct StatisticsReportTests {
         )
         #expect(text.contains("Not included:"))
         #expect(text.contains("Upscaled: 3840×2160 (MetalFX)"))
+        #expect(!text.contains("Generated frames:"))
+    }
+
+    @Test
+    func textThenKeepsReceivedAndGeneratedFrameRatesSeparate() {
+        var statistics = StreamStatistics()
+        statistics.framesPerSecond = 60
+        statistics.generatedFramesPerSecond = 27
+
+        let text = makeReport(statistics).text
+
+        #expect(text.contains("Frame rate: 60 fps\nGenerated frames: 27 fps"))
     }
 }
 

@@ -26,6 +26,7 @@ extension StreamPlatform {
                     .dynamicRange,
                     .lowered,
                     .frameRate,
+                    .generatedFrames,
                     .bitrate,
                     .network,
                     .roundTrip,
