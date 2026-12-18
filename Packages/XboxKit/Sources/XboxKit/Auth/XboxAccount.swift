@@ -23,6 +23,7 @@ public actor XboxAccount {
     private var storedAccount: StoredAccount
     private var userToken: XboxToken?
     private var refreshTask: Task<MicrosoftAccountToken, Error>?
+    private var hasConfirmedCloudOffering = false
 
     public var gamertag: String {
         storedAccount.gamertag
@@ -139,7 +140,7 @@ public actor XboxAccount {
                 await invalidateStreamingToken(offering)
             }
 
-            return try await cloudStreamingToken().token
+            return try await streamingToken(offering).token
         }
     }
 
@@ -213,9 +214,21 @@ public actor XboxAccount {
     }
 
     func cloudStreamingToken() async throws -> StreamingToken {
-        var lastError: Error = XboxAccountError.cloudGamingUnavailable
+        let isRecheckingGamePass = shouldRecheckGamePass
 
-        for offering in cloudOfferingCandidates {
+        if isRecheckingGamePass, let token = try? await streamingToken(.cloud),
+            token.defaultRegion != nil
+        {
+            rememberCloudOffering(.cloud)
+
+            return token
+        }
+
+        var lastError: Error = XboxAccountError.cloudGamingUnavailable
+        let candidates: [StreamingOffering] =
+            isRecheckingGamePass ? [.cloudFreeToPlay] : cloudOfferingCandidates
+
+        for offering in candidates {
             do {
                 let token = try await streamingToken(offering)
 
@@ -232,7 +245,17 @@ public actor XboxAccount {
         throw lastError is XboxHTTPError ? XboxAccountError.cloudGamingUnavailable : lastError
     }
 
+    private var shouldRecheckGamePass: Bool {
+        guard storedAccount.cloudOffering == .cloudFreeToPlay else { return false }
+
+        let freeToPlayToken = storedAccount.streamingTokens[.cloudFreeToPlay]
+        let isFreeToPlayTokenValid = freeToPlayToken?.isValid(at: now()) == true
+        return !hasConfirmedCloudOffering || !isFreeToPlayTokenValid
+    }
+
     private func rememberCloudOffering(_ offering: StreamingOffering) {
+        hasConfirmedCloudOffering = true
+
         if storedAccount.cloudOffering != offering {
             storedAccount.cloudOffering = offering
 
@@ -249,6 +272,7 @@ public actor XboxAccount {
     }
 
     private var cloudOfferingCandidates: [StreamingOffering] {
-        storedAccount.cloudOffering.map { [$0] } ?? [.cloud, .cloudFreeToPlay]
+        storedAccount.cloudOffering == .cloudFreeToPlay
+            ? [.cloudFreeToPlay, .cloud] : [.cloud, .cloudFreeToPlay]
     }
 }
