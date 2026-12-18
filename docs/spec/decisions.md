@@ -128,27 +128,27 @@ In StreamKit.
   replace a repeated picture with a midpoint.
 - **StreamRenderer**: Enhanced frames are paced from when they are ready, so render time counts
   as transit.
-- **FrameGenerationCadence**: A moving object can disappear in a whole-picture luma average.
-  Check 4×4 regions of the sampled grid for motion as well. Cap each sample's contribution to
-  the regional average so a single noisy pixel cannot establish motion. Only the whole-picture
-  difference signals a cut; timing and repeat alternation still determine the cadence.
-- **FrameGenerationPlayback**: Keep the current buffering across brief cadence breaks so a cut
-  cannot create a fast-then-slow sequence. Six consecutive misses suspend generation for five
-  seconds and let the added buffer drain. Refill by at most 8 ms per picture whenever generation
-  starts or resumes, to avoid a long gap. A setting change invalidates in-flight midpoints before
-  they reach the display layer. A midpoint needs both source pictures, so half a source interval
-  has already passed by the time the newer one arrives. For 60→120 FPS, use a deadline no later
-  than 16 ms after the newer picture was decoded and add at most 24 ms of playout delay.
-  Only count the time still available between a frame being ready and its paced presentation
-  toward interpolation. Late delivery can consume the pacer's nominal jitter delay. Track drops
-  in available time immediately, and credit increases at 2 ms per second so one early arrival
-  cannot remove the buffer needed by the next frame.
-- **FrameInterpolator**: On an M4 Pro, processing at the full 1080p resolution missed the midpoint
-  deadline. Process at up to 720p for 30→60 FPS and up to 360p for 60→120 FPS. With picture
-  enhancements, render the generated picture directly to the enhanced output size
-  to avoid a separate NV12 resize. When restoring source dimensions, copy the original clean
-  aperture: resizing can round its coordinates. Originals keep their full resolution. For
-  30→60 FPS, wait at most 20 ms for a midpoint and allow at most 32 ms of extra playout delay.
+- **LumaGrid**: A moving object can disappear in a whole-picture luma average, so motion is also
+  looked for region by region, with each sample's share capped so one noisy pixel cannot count as
+  motion. Only the whole-picture difference signals a cut.
+- **FrameGenerationPlayback**: Buffering is kept across brief cadence breaks, so a cut cannot
+  produce a fast-then-slow sequence, and refilled a little per picture when generation starts or
+  resumes, to avoid a long gap.
+- **FrameGenerationPlayback**: A setting change invalidates in-flight midpoints before they reach
+  the display layer.
+- **FrameGenerationPlayback**: Only the time left between a frame being ready and its paced
+  presentation counts toward interpolation, since late delivery eats the pacer's jitter delay.
+  Drops in that time count at once and gains slowly, so one early arrival cannot remove the
+  buffer the next frame needs.
+- **FrameGenerationBackoff**: Repeated misses suspend generation for a few seconds and let the
+  added buffer drain, rather than delay every picture for midpoints that never arrive.
+- **FrameInterpolator**: Midpoints are processed below the stream's resolution, because full
+  1080p missed the midpoint deadline on an M4 Pro; originals keep their full resolution.
+- **FrameInterpolator**: With picture enhancements the generated picture is rendered straight to
+  the enhanced size, avoiding a separate resize. When restoring the source size it copies the
+  original clean aperture, which resizing can round.
+- **FrameInterpolator**: Turning frame generation off releases the VideoToolbox session and its
+  buffer pools; they are rebuilt when it is turned on again.
 - **StreamRenderer**: `clear()` empties the video layer on the render queue, after any frame being
   drawn, so that frame cannot reappear.
 - **StreamRenderer**: The kept last frame holds one decoder buffer; the platform decides whether
