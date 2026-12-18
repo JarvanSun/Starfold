@@ -227,6 +227,24 @@ struct StreamViewModelTests {
     }
 
     @Test
+    func statusWhenACloudGameTimesOutThenAdvisesForTheCloud() async {
+        // Given
+        let service = StreamServiceStub()
+        service.updates = [.phase(.ended(.failed("Timed out waiting for state")))]
+        let stream = makeCloudStream(service: service)
+
+        // When
+        stream.start()
+
+        // Then
+        let failed = StreamStatus.ended(
+            .failed("Timed out waiting for state"),
+            advice: .cloudNotReady
+        )
+        #expect(await Eventually().holds { stream.status == failed })
+    }
+
+    @Test
     func statusAfterThePlayerStopsThenHasNoAdvice() async {
         // Given
         let stream = makeStream(service: StreamServiceStub())
@@ -650,6 +668,16 @@ private extension StreamViewModelTests {
             qualityOverride: nil,
             streamService: service,
             streamDependencies: .dummy(preferences: preferences, touch: touch, network: network)
+        )
+    }
+
+    func makeCloudStream(service: StreamServiceStub) -> StreamViewModel {
+        .init(
+            target: .cloud(titleID: "STARFALL", name: "Starfall"),
+            backdrop: .game(heroImage: nil),
+            qualityOverride: nil,
+            streamService: service,
+            streamDependencies: .dummy(preferences: .init(defaults: .dummyEmpty))
         )
     }
 }

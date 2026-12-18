@@ -25,6 +25,10 @@ public enum StreamEndReason: Sendable, Equatable {
             case let error as XboxHTTPError:
                 error.hostCode.map { "HTTP \(error.statusCode) \($0)" }
                     ?? "HTTP \(error.statusCode)"
+            case StreamError.connectionTimedOut:
+                "Timed out waiting for the connection"
+            case StreamError.webRTC(let detail):
+                "WebRTC: \(detail)"
             default:
                 error.localizedDescription
             }

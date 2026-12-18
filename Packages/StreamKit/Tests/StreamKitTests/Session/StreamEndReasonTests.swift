@@ -20,4 +20,15 @@ struct StreamEndReasonTests {
     func initWhenHTTPFailureThenKeepsTheHostsCode(error: XboxHTTPError, expected: String) {
         #expect(StreamEndReason(failure: error) == .failed(expected))
     }
+
+    @Test(
+        arguments: [
+            (StreamError.connectionTimedOut, "Timed out waiting for the connection"),
+            (.webRTC("ICE failed"), "WebRTC: ICE failed"),
+        ]
+    )
+    func initWhenThePeerConnectionFailsThenDescribesItInWords(error: StreamError, expected: String)
+    {
+        #expect(StreamEndReason(failure: error) == .failed(expected))
+    }
 }
