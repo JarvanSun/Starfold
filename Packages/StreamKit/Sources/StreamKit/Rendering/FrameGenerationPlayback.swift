@@ -12,18 +12,6 @@ import QuartzCore
 import os
 
 final class FrameGenerationPlayback: @unchecked Sendable {
-    struct Counters: Sendable {
-        var real = 0
-        var generated = 0
-        var missed = 0
-        var addedDelayMs = 0.0
-        var outputIntervalMs = 0.0
-        var inputIntervalMs = 0.0
-        var lumaDifference = 0.0
-        var pixelFormat: OSType = 0
-        fileprivate var recentGenerated: [CFTimeInterval] = []
-    }
-
     private struct Control {
         var isEnabled = false
         var wantsHighRefresh = false
@@ -45,7 +33,7 @@ final class FrameGenerationPlayback: @unchecked Sendable {
 
     private struct Picture {
         let frame: DecodedFrame
-        let luma: [UInt8]
+        let luma: LumaGrid
         let presentAt: CFTimeInterval
     }
 
@@ -60,9 +48,8 @@ final class FrameGenerationPlayback: @unchecked Sendable {
     private let interpolator: any FrameInterpolating
     private let enqueueSample: @Sendable (CVPixelBuffer, CFTimeInterval) -> Bool
     private let control = OSAllocatedUnfairLock(initialState: Control())
-    private let counters = OSAllocatedUnfairLock(initialState: Counters())
+    private let counters = OSAllocatedUnfairLock(initialState: FrameGenerationCounters())
 
-    // All playback history and sample enqueues belong to the render queue.
     private var cadence = FrameGenerationCadence()
     private var activeRevision = 0
     private var lastPicture: Picture?
@@ -72,13 +59,11 @@ final class FrameGenerationPlayback: @unchecked Sendable {
     private var addedDelay = 0.0
     private var lastEligibleArrival: CFTimeInterval?
     private var recentPlayoutLead: (lead: CFTimeInterval, arrival: CFTimeInterval)?
-    private var consecutiveMisses = 0
-    private var retryAt: CFTimeInterval?
+    private var backoff = FrameGenerationBackoff()
     private var lastPresentation: CFTimeInterval?
     private var lastEnqueuedAt: CFTimeInterval?
     private let enqueueLead = 0.002
     private let maximumBufferStep = 0.008
-    private let lumaGridSize = 32
 
     init(
         presenter: SystemVideoPresenter,
@@ -113,26 +98,18 @@ final class FrameGenerationPlayback: @unchecked Sendable {
             else { return }
 
             $0.revision += 1
-            counters.withLock { $0 = Counters() }
+            counters.withLock { $0 = FrameGenerationCounters() }
         }
     }
 
-    func takeCounters() -> Counters {
-        counters.withLock {
-            defer {
-                $0.real = 0
-                $0.generated = 0
-                $0.missed = 0
-            }
-
-            return $0
-        }
+    func takeCounters() -> FrameGenerationCounters {
+        counters.withLock { $0.takeInterval() }
     }
 
     var generatedFramesPerSecond: Double {
-        let since = CACurrentMediaTime() - 1
+        let now = CACurrentMediaTime()
 
-        return counters.withLock { Double($0.recentGenerated.count { $0 > since }) }
+        return counters.withLock { $0.generatedFramesPerSecond(at: now) }
     }
 
     func reset() {
@@ -141,10 +118,10 @@ final class FrameGenerationPlayback: @unchecked Sendable {
         format = nil
         addedDelay = 0
         lastEligibleArrival = nil
-        resetBackoff()
+        backoff = FrameGenerationBackoff()
         lastPresentation = nil
         lastEnqueuedAt = nil
-        counters.withLock { $0 = Counters() }
+        counters.withLock { $0 = FrameGenerationCounters() }
     }
 
     func noteQueueDrop() {
@@ -163,7 +140,7 @@ final class FrameGenerationPlayback: @unchecked Sendable {
             submitPendingRepeat()
             resetHistory()
             lastEligibleArrival = nil
-            resetBackoff()
+            backoff = FrameGenerationBackoff()
             activeRevision = setting.revision
         }
 
@@ -173,11 +150,11 @@ final class FrameGenerationPlayback: @unchecked Sendable {
         if self.format != format {
             submitPendingRepeat()
             resetHistory()
-            resetBackoff()
+            backoff = FrameGenerationBackoff()
             self.format = format
         }
 
-        guard let format, let luma = lumaSamples(frame.pixelBuffer) else {
+        guard let format, let luma = LumaGrid(frame.pixelBuffer) else {
             submitPendingRepeat()
             resetHistory()
             lastEligibleArrival = nil
@@ -194,7 +171,7 @@ final class FrameGenerationPlayback: @unchecked Sendable {
         }
 
         let previous = lastPicture
-        let difference = previous.map { lumaDifference($0.luma, luma) }
+        let difference = previous.map { luma.difference(from: $0.luma) }
         let detected = cadence.observe(
             timestamp: frame.timing.rtpTimestamp,
             difference: difference?.mean,
@@ -202,21 +179,25 @@ final class FrameGenerationPlayback: @unchecked Sendable {
         )
         let action = setting.permitted(detected)
         let targetRate: FrameGenerationRate = action == .sixtyFPS ? .oneHundredTwentyFPS : .sixtyFPS
-        let isBackingOff = retryAt.map { ready.arrival < $0 } ?? false
+        let isBackingOff = backoff.isActive(at: ready.arrival)
         let canPrepare = action != .original || !setting.isHighRefreshEnabled
         let isReady =
             !isBackingOff && canPrepare && interpolator.prepare(format, targetRate: targetRate)
         let lead = availablePlayoutLead(presentation: presentation, arrival: ready.arrival)
+        let eligibilityMemory: CFTimeInterval = 1
+        let wasEligibleRecently =
+            lastEligibleArrival.map { ready.arrival - $0 < eligibilityMemory } ?? false
         let delay: Double
         if isReady, action != .original {
             lastEligibleArrival = ready.arrival
             delay = targetRate.addedDelay(availableLead: lead)
-        } else if !isBackingOff, let lastEligibleArrival, ready.arrival - lastEligibleArrival < 1 {
+        } else if !isBackingOff, wasEligibleRecently {
             delay = addedDelay
         } else {
-            consecutiveMisses = 0
+            backoff.forgetMisses()
             delay = 0
         }
+        let rtpTicksPerMillisecond = 90.0
         let scheduledDelay = min(delay, addedDelay + maximumBufferStep)
         let at = presentationTime(presentation, extraDelay: scheduledDelay)
         lastPicture = Picture(frame: frame, luma: luma, presentAt: at)
@@ -226,7 +207,8 @@ final class FrameGenerationPlayback: @unchecked Sendable {
             $0.lumaDifference = difference?.mean ?? 0
             $0.inputIntervalMs =
                 previous.map {
-                    Double(frame.timing.rtpTimestamp &- $0.frame.timing.rtpTimestamp) / 90
+                    Double(frame.timing.rtpTimestamp &- $0.frame.timing.rtpTimestamp)
+                        / rtpTicksPerMillisecond
                 } ?? 0
         }
 
@@ -284,8 +266,10 @@ final class FrameGenerationPlayback: @unchecked Sendable {
     }
 
     private func presentationTime(_ base: CFTimeInterval, extraDelay: Double) -> CFTimeInterval {
+        let minimumSpacing = 0.001
+
         addedDelay = max(extraDelay, addedDelay - maximumBufferStep)
-        let at = max(base + addedDelay, lastPresentation.map { $0 + 0.001 } ?? base)
+        let at = max(base + addedDelay, lastPresentation.map { $0 + minimumSpacing } ?? base)
         lastPresentation = at
 
         return at
@@ -350,23 +334,17 @@ final class FrameGenerationPlayback: @unchecked Sendable {
             return false
         }
 
-        resetBackoff()
+        backoff = FrameGenerationBackoff()
+
         return true
     }
 
     private func recordMiss(at time: CFTimeInterval) {
         counters.withLock { $0.missed += 1 }
-        consecutiveMisses += 1
-        guard consecutiveMisses == 6 else { return }
 
-        lastEligibleArrival = nil
-        retryAt = time + 5
-        consecutiveMisses = 0
-    }
-
-    private func resetBackoff() {
-        retryAt = nil
-        consecutiveMisses = 0
+        if backoff.recordMiss(at: time) {
+            lastEligibleArrival = nil
+        }
     }
 
     private func enqueue(_ buffer: CVPixelBuffer, at: CFTimeInterval, isGenerated: Bool) -> Bool {
@@ -377,10 +355,7 @@ final class FrameGenerationPlayback: @unchecked Sendable {
         counters.withLock {
             $0.outputIntervalMs = interval
             if isGenerated {
-                let now = CACurrentMediaTime()
-                $0.generated += 1
-                $0.recentGenerated.removeAll { $0 <= now - 1 }
-                $0.recentGenerated.append(now)
+                $0.recordGenerated(at: CACurrentMediaTime())
             } else {
                 $0.real += 1
             }
@@ -393,59 +368,6 @@ final class FrameGenerationPlayback: @unchecked Sendable {
         lastPicture = nil
         recentPlayoutLead = nil
         cadence = FrameGenerationCadence()
-    }
-
-    private func lumaSamples(_ buffer: CVPixelBuffer) -> [UInt8]? {
-        guard CVPixelBufferLockBaseAddress(buffer, .readOnly) == kCVReturnSuccess else {
-            return nil
-        }
-
-        defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
-        guard let address = CVPixelBufferGetBaseAddressOfPlane(buffer, 0) else { return nil }
-
-        let grid = lumaGridSize
-        let width = CVPixelBufferGetWidthOfPlane(buffer, 0)
-        let height = CVPixelBufferGetHeightOfPlane(buffer, 0)
-        let stride = CVPixelBufferGetBytesPerRowOfPlane(buffer, 0)
-        let luma = address.assumingMemoryBound(to: UInt8.self)
-        var samples: [UInt8] = []
-        samples.reserveCapacity(grid * grid)
-        for row in 0..<grid {
-            let offset = (row * height + height / 2) / grid * stride
-            for column in 0..<grid {
-                samples.append(luma[offset + (column * width + width / 2) / grid])
-            }
-        }
-        return samples
-    }
-
-    private func lumaDifference(_ previous: [UInt8], _ current: [UInt8]) -> (
-        mean: Double, strongestRegion: Double
-    ) {
-        let regionWidth = 4
-        let sampleContributionLimit = 16
-        let regionsPerRow = lumaGridSize / regionWidth
-        var regionalTotals = [Int](repeating: 0, count: regionsPerRow * regionsPerRow)
-        var total = 0
-
-        for row in 0..<lumaGridSize {
-            let regionRowStart = row / regionWidth * regionsPerRow
-            for column in 0..<lumaGridSize {
-                let index = row * lumaGridSize + column
-                let delta = abs(Int(current[index]) - Int(previous[index]))
-                total += delta
-                regionalTotals[regionRowStart + column / regionWidth] += min(
-                    delta,
-                    sampleContributionLimit
-                )
-            }
-        }
-
-        let strongestRegion = regionalTotals.max() ?? 0
-        return (
-            Double(total) / Double(current.count),
-            Double(strongestRegion) / Double(regionWidth * regionWidth)
-        )
     }
 }
 #endif

@@ -12,13 +12,14 @@ import Foundation
 import Metal
 import QuartzCore
 import Testing
+import VideoToolbox
 
 @testable import StreamKit
 
 struct FrameInterpolatorTests {
     @Test(
         .enabled(
-            if: StreamRenderer.supportsFrameGeneration,
+            if: VTLowLatencyFrameInterpolationConfiguration.isSupported,
             "needs VideoToolbox frame interpolation"
         ),
         arguments: [

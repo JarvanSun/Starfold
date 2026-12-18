@@ -216,6 +216,7 @@ private extension StreamPlaybackSettingsTests {
             canFit: canFit,
             canEnhance: canEnhance,
             isEnhancedByDefault: true,
+            canGenerateFrames: false,
             shouldKeepLastFrame: false,
             isHDRDisplayAvailable: isHDRDisplayAvailable
         )

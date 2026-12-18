@@ -13,10 +13,8 @@ struct StreamPlaybackSettings: Equatable, Sendable {
     let pacing: PacingMode
     let fit: PictureFit
     let isUpscalingEnabled: Bool
-    #if os(macOS)
     let isFrameGenerationEnabled: Bool
     let isHighRefreshFrameGenerationEnabled: Bool
-    #endif
     let sharpening: Double
     let isDeblockingEnabled: Bool
     let isDebandingEnabled: Bool
@@ -64,6 +62,10 @@ struct StreamPlaybackSettings: Equatable, Sendable {
         )
     }
 
+    var isGeneratingFrames: Bool {
+        isFrameGenerationEnabled || isHighRefreshFrameGenerationEnabled
+    }
+
     var isDirectStereo: Bool {
         soundStage == .direct
     }
@@ -72,10 +74,9 @@ struct StreamPlaybackSettings: Equatable, Sendable {
         pacing = preferences.pacingMode
         fit = preferences.pictureFit
         isUpscalingEnabled = preferences.isUpscalingEnabled
-        #if os(macOS)
-        isFrameGenerationEnabled = preferences.isFrameGenerationEnabled
-        isHighRefreshFrameGenerationEnabled = preferences.isHighRefreshFrameGenerationEnabled
-        #endif
+        isFrameGenerationEnabled = picture.canGenerateFrames && preferences.isFrameGenerationEnabled
+        isHighRefreshFrameGenerationEnabled =
+            picture.canGenerateFrames && preferences.isHighRefreshFrameGenerationEnabled
         sharpening = preferences.sharpening
         isDeblockingEnabled = preferences.isDeblockingEnabled
         isDebandingEnabled = preferences.isDebandingEnabled

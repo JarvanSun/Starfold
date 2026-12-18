@@ -53,6 +53,7 @@ enum PreviewObjectPool {
             canFit: true,
             canEnhance: true,
             isEnhancedByDefault: true,
+            canGenerateFrames: false,
             shouldKeepLastFrame: false,
             isHDRDisplayAvailable: nil
         )

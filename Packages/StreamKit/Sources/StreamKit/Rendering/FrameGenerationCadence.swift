@@ -21,6 +21,15 @@ struct FrameGenerationCadence {
         case uncertain
     }
 
+    private let thirtyFPSTicks: ClosedRange<UInt32> = 2_700...3_300
+    private let sixtyFPSTicks: ClosedRange<UInt32> = 1_350...1_650
+    private let cutDifference = 48.0
+    private let motionDifference = 4.0
+    private let regionalMotionDifference = 8.0
+    private let repeatDifference = 2.0
+    private let thirtyFPSConfirmations = 4
+    private let sixtyFPSConfirmations = 6
+
     private var lastTimestamp: UInt32?
     private var thirtyFPSIntervals = 0
     private var alternatingIntervals = 0
@@ -40,25 +49,26 @@ struct FrameGenerationCadence {
             return .original
         }
 
-        // Xbox video uses a 90 kHz RTP clock. Subtraction handles wraparound.
         let ticks = timestamp &- lastTimestamp
-        let isCut = difference >= 48
-        let hasMotion = difference >= 4 || strongestRegionDifference >= 8
-        if (2_700...3_300).contains(ticks), !isCut {
+        let isCut = difference >= cutDifference
+        let hasMotion =
+            difference >= motionDifference || strongestRegionDifference >= regionalMotionDifference
+        if thirtyFPSTicks.contains(ticks), !isCut {
             alternatingIntervals = 0
             sixtyFPSMotionIntervals = 0
             lastChange = .uncertain
-            thirtyFPSIntervals = min(thirtyFPSIntervals + 1, 4)
+            thirtyFPSIntervals = min(thirtyFPSIntervals + 1, thirtyFPSConfirmations)
 
-            return thirtyFPSIntervals == 4 ? .thirtyFPS(hasMotion: hasMotion) : .original
+            return thirtyFPSIntervals == thirtyFPSConfirmations
+                ? .thirtyFPS(hasMotion: hasMotion) : .original
         }
 
         thirtyFPSIntervals = 0
         let change: Change =
-            if (1_350...1_650).contains(ticks), !isCut {
+            if sixtyFPSTicks.contains(ticks), !isCut {
                 if hasMotion {
                     .motion
-                } else if difference <= 2 {
+                } else if difference <= repeatDifference {
                     .repeatPicture
                 } else {
                     .uncertain
@@ -68,7 +78,8 @@ struct FrameGenerationCadence {
             }
 
         defer { lastChange = change }
-        sixtyFPSMotionIntervals = change == .motion ? min(sixtyFPSMotionIntervals + 1, 6) : 0
+        sixtyFPSMotionIntervals =
+            change == .motion ? min(sixtyFPSMotionIntervals + 1, sixtyFPSConfirmations) : 0
         guard change != .uncertain else {
             alternatingIntervals = 0
 
@@ -78,14 +89,14 @@ struct FrameGenerationCadence {
         if lastChange == .uncertain || lastChange == change {
             alternatingIntervals = 1
         } else {
-            alternatingIntervals = min(alternatingIntervals + 1, 6)
+            alternatingIntervals = min(alternatingIntervals + 1, sixtyFPSConfirmations)
         }
 
-        if alternatingIntervals == 6 {
+        if alternatingIntervals == sixtyFPSConfirmations {
             return change == .repeatPicture ? .holdRepeat : .replaceRepeat
         }
 
-        return sixtyFPSMotionIntervals == 6 ? .sixtyFPS : .original
+        return sixtyFPSMotionIntervals == sixtyFPSConfirmations ? .sixtyFPS : .original
     }
 
     private mutating func resetIntervals() {

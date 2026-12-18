@@ -24,6 +24,7 @@ extension StreamDependencies {
                     canFit: true,
                     canEnhance: false,
                     isEnhancedByDefault: true,
+                    canGenerateFrames: false,
                     shouldKeepLastFrame: false,
                     isHDRDisplayAvailable: nil
                 ),

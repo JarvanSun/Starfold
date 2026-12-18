@@ -132,6 +132,7 @@ struct SettingsViewModelTests {
                 canFit: true,
                 canEnhance: true,
                 isEnhancedByDefault: true,
+                canGenerateFrames: false,
                 shouldKeepLastFrame: false,
                 isHDRDisplayAvailable: { isHDRDisplayAvailable }
             )
@@ -149,6 +150,7 @@ struct SettingsViewModelTests {
                 canFit: false,
                 canEnhance: false,
                 isEnhancedByDefault: true,
+                canGenerateFrames: false,
                 shouldKeepLastFrame: false,
                 isHDRDisplayAvailable: nil
             )
@@ -338,6 +340,7 @@ private extension SettingsViewModelTests {
             canFit: true,
             canEnhance: true,
             isEnhancedByDefault: true,
+            canGenerateFrames: false,
             shouldKeepLastFrame: false,
             isHDRDisplayAvailable: nil
         )

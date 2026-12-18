@@ -12,10 +12,6 @@ import Metal
 import QuartzCore
 import os
 
-#if os(macOS)
-import VideoToolbox
-#endif
-
 public final class StreamRenderer: VideoFrameReceiving, @unchecked Sendable {
     private struct PendingState {
         var onFirstFrame: (@Sendable () -> Void)?
@@ -42,18 +38,19 @@ public final class StreamRenderer: VideoFrameReceiving, @unchecked Sendable {
     private let frameEnhancer: FrameEnhancer
     private let queue = DispatchQueue(label: "StreamKit.render", qos: .userInteractive)
     private let lock = OSAllocatedUnfairLock<PendingState>(initialState: PendingState())
+    private let log = Logger(category: .render)
 
     #if os(macOS)
     private let frameGeneration: FrameGenerationPlayback
-
-    public static let supportsFrameGeneration = VTLowLatencyFrameInterpolationConfiguration
-        .isSupported
-
-    public var generatedFramesPerSecond: Double {
-        frameGeneration.generatedFramesPerSecond
-    }
-
     #endif
+
+    public var generatedFramesPerSecond: Double? {
+        #if os(macOS)
+        frameGeneration.generatedFramesPerSecond
+        #else
+        nil
+        #endif
+    }
 
     public var pictureEngine: PictureEngine? {
         lock.withLock { $0.pictureEngine }
@@ -97,24 +94,27 @@ public final class StreamRenderer: VideoFrameReceiving, @unchecked Sendable {
         lock.withLock { $0.enhancements = enhancements }
     }
 
-    #if os(macOS)
     public func setFrameGenerationEnabled(forThirtyFPSGames: Bool, forSixtyFPSGames: Bool) {
+        #if os(macOS)
         frameGeneration.setEnabled(
-            forThirtyFPSGames: forThirtyFPSGames && Self.supportsFrameGeneration,
-            forSixtyFPSGames: forSixtyFPSGames && Self.supportsFrameGeneration
+            forThirtyFPSGames: forThirtyFPSGames,
+            forSixtyFPSGames: forSixtyFPSGames
         )
-    }
-
-    public func setDisplaySupportsHighRefresh(_ supportsHighRefresh: Bool) {
-        frameGeneration.setDisplaySupportsHighRefresh(supportsHighRefresh)
+        #endif
     }
 
     public func logFrameGeneration() {
+        #if os(macOS)
         let counters = frameGeneration.takeCounters()
-        let log = Logger(category: .render)
         log.info(
             "Frame generation 5s: real \(counters.real), generated \(counters.generated), missed \(counters.missed), extra delay \(counters.addedDelayMs, format: .fixed(precision: 1)) ms, input/output interval \(counters.inputIntervalMs, format: .fixed(precision: 1))/\(counters.outputIntervalMs, format: .fixed(precision: 1)) ms, luma difference \(counters.lumaDifference, format: .fixed(precision: 1)), pixel format \(counters.pixelFormat, format: .hex)"
         )
+        #endif
+    }
+
+    #if os(macOS)
+    public func setDisplaySupportsHighRefresh(_ supportsHighRefresh: Bool) {
+        frameGeneration.setDisplaySupportsHighRefresh(supportsHighRefresh)
     }
     #endif
 

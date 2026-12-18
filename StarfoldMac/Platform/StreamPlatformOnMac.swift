@@ -7,6 +7,7 @@
 
 import StarfoldShared
 import StreamKit
+import VideoToolbox
 
 extension StreamPlatform {
     init() {
@@ -16,6 +17,7 @@ extension StreamPlatform {
                 canFit: true,
                 canEnhance: true,
                 isEnhancedByDefault: true,
+                canGenerateFrames: VTLowLatencyFrameInterpolationConfiguration.isSupported,
                 shouldKeepLastFrame: true,
                 isHDRDisplayAvailable: { HDRDisplay().isAvailable }
             ),

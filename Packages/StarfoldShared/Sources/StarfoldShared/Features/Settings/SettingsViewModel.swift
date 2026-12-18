@@ -58,9 +58,8 @@ public final class SettingsViewModel {
         set { preferences.isUpscalingEnabled = newValue }
     }
 
-    #if os(macOS)
     public var canGenerateFrames: Bool {
-        StreamRenderer.supportsFrameGeneration
+        streamPlatform.pictureCapabilities.canGenerateFrames
     }
 
     public var isFrameGenerationEnabled: Bool {
@@ -72,7 +71,6 @@ public final class SettingsViewModel {
         get { preferences.isHighRefreshFrameGenerationEnabled }
         set { preferences.isHighRefreshFrameGenerationEnabled = newValue }
     }
-    #endif
 
     public var isSharpeningEnabled: Bool {
         get { SharpeningLevel(strength: preferences.sharpening) != .off }

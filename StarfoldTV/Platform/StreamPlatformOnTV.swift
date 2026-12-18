@@ -16,6 +16,7 @@ extension StreamPlatform {
                 canFit: true,
                 canEnhance: true,
                 isEnhancedByDefault: false,
+                canGenerateFrames: false,
                 shouldKeepLastFrame: false,
                 isHDRDisplayAvailable: nil
             ),
