@@ -23,6 +23,29 @@ public final class SettingsViewModel {
     private let automaticBitrate = 0
     private let systemGameLanguage = ""
 
+    public var tvClean: Bool {
+        get { preferences.tvClean }
+        set { preferences.tvClean = newValue }
+    }
+    public var tvDeband: Bool {
+        get { preferences.tvDeband }
+        set { preferences.tvDeband = newValue }
+    }
+    public var tvTemporal: Bool {
+        get { preferences.tvTemporal }
+        set { preferences.tvTemporal = newValue }
+    }
+
+    public var tvScale: Bool {
+        get { preferences.tvScale }
+        set { preferences.tvScale = newValue }
+    }
+
+    public var tvDetail: Bool {
+        get { preferences.tvDetail }
+        set { preferences.tvDetail = newValue }
+    }
+
     public var consoleQuality: QualityChoice {
         get { preferences.consoleQuality }
         set { preferences.consoleQuality = newValue }

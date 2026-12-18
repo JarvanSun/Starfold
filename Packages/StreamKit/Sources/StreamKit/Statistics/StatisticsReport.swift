@@ -24,7 +24,7 @@ public struct StatisticsReport: Sendable {
         ]
 
         if let upscaled = statistics.upscaledTo {
-            lines.append("Upscaled: \(size(upscaled)) (MetalFX)")
+            lines.append("Upscaled: \(size(upscaled)) (\(statistics.pictureEngine ?? "MetalFX"))")
         }
 
         if statistics.isToneMapped {

@@ -18,6 +18,7 @@ public struct StreamStatistics: Sendable, Equatable {
     public var packetLossPercent: Double?
     public var codec: String?
     public var displayMs: Double?
+    public var pictureEngine: String?
     public var upscaledTo: CGSize?
     public var isToneMapped = false
     public var path: NetworkPath?

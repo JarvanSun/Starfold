@@ -14,12 +14,12 @@ extension StreamPlatform {
             controllerRouting: .gated,
             pictureCapabilities: .init(
                 canFit: true,
-                canEnhance: false,
+                canEnhance: true,
                 shouldKeepLastFrame: false,
                 isHDRDisplayAvailable: nil
             ),
             overlays: .init(
-                statisticsRows: [.resolution, .frameRate, .bitrate, .codec, .lowered],
+                statisticsRows: [.resolution, .upscaled, .frameRate, .bitrate, .codec, .lowered],
                 controlsHideDelay: nil
             ),
             touchPlatform: nil

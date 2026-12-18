@@ -94,6 +94,7 @@ endorsed by Microsoft.
 | Smooth 30 FPS games (Experimental) | Off | Supported Macs |
 | Smooth 60 FPS games (Experimental) | Off | Supported Macs |
 | Sharpening | Low | Mac |
+| Deblocking, debanding, temporal denoising, light sharpening and spatial upscaling | Off individually | Apple TV |
 | Picture Mode | Fit | Mac, Apple TV, iPhone, iPad |
 | HDR tone mapping (only with an HDR screen) | Off | Mac |
 | Buffer | Standard | All |
