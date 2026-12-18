@@ -149,7 +149,7 @@ public final class HomeViewModel {
 
         log.error("Consoles failed: \(String(describing: error), privacy: .public)")
 
-        consolesState = .failed(error.localizedDescription)
+        consolesState = .failed(LoadFailureMessage(error: error).text)
     }
 
     func refreshConsoleActivity() async {

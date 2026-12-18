@@ -32,8 +32,10 @@ endorsed by Microsoft.
 - A console card shows name, model and a power-state dot, a hint only (the reported state lags
   about a minute). On Wi-Fi it adds a Wi-Fi symbol that suggests a wired connection.
 - Consoles with remote play on are listed; if there are none, the account's other consoles. None
-  at all: an empty state that says to turn on Remote features, with Refresh. A failed list: the
-  reason and Try Again.
+  at all: an empty state that says to turn on Remote features, with Refresh.
+- If the console list fails to load and there are no consoles to show, it says the device is
+  offline, Xbox could not be reached, or Xbox is temporarily unavailable (HTTP 429 or 5xx).
+  Other failures show their original detail. The failure state offers Try Again.
 - The list refreshes regularly while the app is active, and on return when it is stale.
 
 | Console state | Power button | Effect |
@@ -54,6 +56,8 @@ endorsed by Microsoft.
   Microsoft Store catalogue; a part of the catalogue that fails loses only its names and art.
 - Without Game Pass the library falls back to free-to-play games and says so. Without cloud gaming
   (account or region) the card says it needs Game Pass in a supported region, not as an error.
+- If the cloud library fails to load and there are no games to show, it gives the same advice
+  as a [failed console list](#home-and-consoles), with Try Again.
 - The cloud card shows its availability and game count, and opens the library.
 - **Rows**, each only with games: Continue Playing, Favorites, Recently Added, Leaving Soon (with a
   "Leaving" badge). Curated rows hold only playable games.

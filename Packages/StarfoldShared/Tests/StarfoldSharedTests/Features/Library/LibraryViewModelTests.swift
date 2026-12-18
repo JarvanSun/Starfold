@@ -222,18 +222,17 @@ struct LibraryViewModelTests {
     }
 
     @Test
-    func placeholderWhenFirstLoadFailsThenIsFailed() async {
+    func placeholderWhenFirstLoadFailsWithServerErrorThenExplainsTheFailure() async {
         // Given
         let (_, service, library) = makeLibrary()
-        service.content = .failure(URLError(.notConnectedToInternet))
+        service.content = .failure(XboxHTTPError.dummy(statusCode: 503))
 
         // When
         await library.refresh()
 
         // Then
-        #expect(
-            library.placeholder == .failed(URLError(.notConnectedToInternet).localizedDescription)
-        )
+        let message = String(localized: "load.failure.serviceUnavailable", bundle: .module)
+        #expect(library.placeholder == .failed(message))
     }
 
     @Test
