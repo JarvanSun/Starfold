@@ -15,6 +15,7 @@ extension StreamPlatform {
             pictureCapabilities: .init(
                 canFit: true,
                 canEnhance: false,
+                isEnhancedByDefault: true,
                 shouldKeepLastFrame: true,
                 isHDRDisplayAvailable: nil
             ),

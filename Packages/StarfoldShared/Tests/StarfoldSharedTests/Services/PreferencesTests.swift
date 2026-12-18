@@ -42,6 +42,19 @@ struct PreferencesTests {
     }
 
     @Test
+    func initWhenThePlatformLeavesThePictureAloneThenNothingEnhancesIt() {
+        // Given / When
+        let preferences = Preferences(defaults: .dummyEmpty, isPictureEnhancedByDefault: false)
+
+        // Then
+        #expect(!preferences.isUpscalingEnabled)
+        #expect(preferences.sharpening == 0)
+        #expect(!preferences.isDeblockingEnabled)
+        #expect(!preferences.isDebandingEnabled)
+        #expect(!preferences.isTemporalDenoisingEnabled)
+    }
+
+    @Test
     func initWhenRelaunchedThenRestoresEverySetting() {
         // Given
         let defaults = UserDefaults.dummyEmpty
@@ -55,6 +68,9 @@ struct PreferencesTests {
         preferences.isFrameGenerationEnabled = true
         preferences.isHighRefreshFrameGenerationEnabled = true
         preferences.sharpening = 1
+        preferences.isDeblockingEnabled = true
+        preferences.isDebandingEnabled = true
+        preferences.isTemporalDenoisingEnabled = true
         preferences.shouldShowStatistics = true
         preferences.gameLanguage = "ja-JP"
         preferences.isKeyboardControllerEnabled = false
@@ -80,6 +96,9 @@ struct PreferencesTests {
         #expect(relaunched.isFrameGenerationEnabled)
         #expect(relaunched.isHighRefreshFrameGenerationEnabled)
         #expect(relaunched.sharpening == 1)
+        #expect(relaunched.isDeblockingEnabled)
+        #expect(relaunched.isDebandingEnabled)
+        #expect(relaunched.isTemporalDenoisingEnabled)
         #expect(relaunched.shouldShowStatistics)
         #expect(relaunched.gameLanguage == "ja-JP")
         #expect(!relaunched.isKeyboardControllerEnabled)

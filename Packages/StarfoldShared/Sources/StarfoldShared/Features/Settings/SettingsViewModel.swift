@@ -23,29 +23,6 @@ public final class SettingsViewModel {
     private let automaticBitrate = 0
     private let systemGameLanguage = ""
 
-    public var tvClean: Bool {
-        get { preferences.tvClean }
-        set { preferences.tvClean = newValue }
-    }
-    public var tvDeband: Bool {
-        get { preferences.tvDeband }
-        set { preferences.tvDeband = newValue }
-    }
-    public var tvTemporal: Bool {
-        get { preferences.tvTemporal }
-        set { preferences.tvTemporal = newValue }
-    }
-
-    public var tvScale: Bool {
-        get { preferences.tvScale }
-        set { preferences.tvScale = newValue }
-    }
-
-    public var tvDetail: Bool {
-        get { preferences.tvDetail }
-        set { preferences.tvDetail = newValue }
-    }
-
     public var consoleQuality: QualityChoice {
         get { preferences.consoleQuality }
         set { preferences.consoleQuality = newValue }
@@ -96,6 +73,26 @@ public final class SettingsViewModel {
         set { preferences.isHighRefreshFrameGenerationEnabled = newValue }
     }
     #endif
+
+    public var isSharpeningEnabled: Bool {
+        get { SharpeningLevel(strength: preferences.sharpening) != .off }
+        set { preferences.sharpening = (newValue ? SharpeningLevel.low : .off).rawValue }
+    }
+
+    public var isDeblockingEnabled: Bool {
+        get { preferences.isDeblockingEnabled }
+        set { preferences.isDeblockingEnabled = newValue }
+    }
+
+    public var isDebandingEnabled: Bool {
+        get { preferences.isDebandingEnabled }
+        set { preferences.isDebandingEnabled = newValue }
+    }
+
+    public var isTemporalDenoisingEnabled: Bool {
+        get { preferences.isTemporalDenoisingEnabled }
+        set { preferences.isTemporalDenoisingEnabled = newValue }
+    }
 
     public var sharpening: Double {
         get { preferences.sharpening }

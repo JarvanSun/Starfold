@@ -95,7 +95,7 @@ endorsed by Microsoft.
 | Smooth 30 FPS games (Experimental) | Off | Supported Macs |
 | Smooth 60 FPS games (Experimental) | Off | Supported Macs |
 | Sharpening | Low | Mac |
-| Deblocking, debanding, temporal denoising, light sharpening and spatial upscaling | Off individually | Apple TV |
+| Picture enhancement: reduce blockiness, smooth gradients, reduce noise, sharpen, upscale | Off | Apple TV |
 | Picture Mode | Fit | Mac, Apple TV, iPhone, iPad |
 | HDR tone mapping (only with an HDR screen) | Off | Mac |
 | Buffer | Standard | All |
@@ -117,6 +117,8 @@ endorsed by Microsoft.
   input: the screen stays awake during the stream and the left stick gets a brief nudge while
   idle, which a game with a small dead zone may notice. Past that time, or on Xbox Default, the
   Xbox's idle warning ends the stream. Cloud streams are unaffected.
+- On Apple TV each picture enhancement is its own switch and runs on the device. With all of
+  them off the stream reaches the screen untouched.
 - The stream is at most 1440p; upscaling renders it at the picture's size on screen. HDR tone
   mapping spreads it over the screen's HDR range and says it is not native HDR.
 - Smooth 30 FPS games adds an intermediate picture between distinct game pictures, targeting

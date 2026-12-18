@@ -6,7 +6,6 @@
 //
 
 import StarfoldShared
-import StreamKit
 import SwiftUI
 
 struct PictureSettingsSection: View {
@@ -14,19 +13,21 @@ struct PictureSettingsSection: View {
 
     var body: some View {
         Section {
-            Toggle("settings.tvClean", isOn: $settingsViewModel.tvClean)
-            Toggle("settings.tvDeband", isOn: $settingsViewModel.tvDeband)
-            Toggle("settings.tvTemporal", isOn: $settingsViewModel.tvTemporal)
-            Toggle("settings.tvDetail", isOn: $settingsViewModel.tvDetail)
-            Toggle("settings.tvScale", isOn: $settingsViewModel.tvScale)
+            Toggle(
+                "settings.enhancement.deblocking",
+                isOn: $settingsViewModel.isDeblockingEnabled
+            )
+            Toggle("settings.enhancement.debanding", isOn: $settingsViewModel.isDebandingEnabled)
+            Toggle(
+                "settings.enhancement.denoising",
+                isOn: $settingsViewModel.isTemporalDenoisingEnabled
+            )
+            Toggle("settings.enhancement.sharpening", isOn: $settingsViewModel.isSharpeningEnabled)
+            Toggle("settings.enhancement.upscaling", isOn: $settingsViewModel.isUpscalingEnabled)
         } header: {
-            Text("settings.tvMetal")
+            Text("settings.enhancement.header")
         } footer: {
-            if StreamRenderer.supportsTVMetalFX {
-                Text("settings.tvFX.help")
-            } else {
-                Text("settings.tvMetal.help")
-            }
+            Text("settings.enhancement.footer")
         }
 
         Section {

@@ -8,7 +8,6 @@
 import CoreGraphics
 import CoreVideo
 import Metal
-import QuartzCore
 import os
 
 #if canImport(MetalFX)
@@ -23,12 +22,19 @@ final class FrameEnhancer {
         var outputHeight: Int
     }
 
+    let commandQueue: MTLCommandQueue
+    let renderPipelines: RenderPipelines
+    let outputPool: OutputBufferPool
+    let intermediateTextures: IntermediateTextures
+
+    #if os(tvOS)
+    var activeEngine: PictureEngine?
+    var hasMetalFXFailed = false
+    var temporalHistory = TemporalHistory()
+    #endif
+
     private let metalDevice: MTLDevice
-    private let commandQueue: MTLCommandQueue
-    private let renderPipelines: RenderPipelines
     private let textureCache: CVMetalTextureCache
-    private let outputPool: OutputBufferPool
-    private let intermediateTextures: IntermediateTextures
     private let log = Logger(category: .render)
 
     #if canImport(MetalFX)
@@ -63,141 +69,6 @@ final class FrameEnhancer {
         outputPool = OutputBufferPool(textureCache: textureCache)
         intermediateTextures = IntermediateTextures(metalDevice: metalDevice)
     }
-
-    #if os(tvOS)
-    private(set) var activeEngine: String?
-    private var fxFailed = false
-    private var lastLuma: MTLTexture?
-    private var nextIsA = true
-    private var lastTime: CFTimeInterval = 0
-
-    func enhanceTV(_ frame: CVPixelBuffer, request: EnhancementRequest) -> CVPixelBuffer? {
-        activeEngine = nil
-        let previous = lastLuma
-        lastLuma = nil
-        guard let planes = makePlaneTextures(from: frame),
-            let commands = commandQueue.makeCommandBuffer(),
-            let direct = renderPipelines.tvOutput
-        else { return nil }
-
-        let original = CGSize(width: planes.luma.width, height: planes.luma.height)
-        let size = request.tvSize(source: original)
-        let width = Int(size.width)
-        let height = Int(size.height)
-        let scaling = width > planes.luma.width
-        guard
-            scaling || request.cleanBlocks || request.deband || request.temporal
-                || request.sharpening > 0,
-            let target = outputPool.target(width: width, height: height, isHDR: false)
-        else { return nil }
-        target.tagColor(from: frame, isToneMappingHDR: false)
-
-        // GPUImage low-pass feedback, using two source-size luma surfaces.
-        // Only publish history after the entire command buffer succeeds.
-        let now = CACurrentMediaTime()
-        var filtered: MTLTexture?
-        if request.temporal, let pipeline = renderPipelines.temporal,
-            let dest = intermediateTextures.texture(
-                nextIsA ? .historyA : .historyB,
-                width: planes.luma.width,
-                height: planes.luma.height,
-                format: .r16Float,
-                usage: [.renderTarget, .shaderRead]
-            )
-        {
-            let valid =
-                previous?.width == dest.width && previous?.height == dest.height
-                && now - lastTime < 0.1
-            let history = valid ? (previous ?? planes.luma) : planes.luma
-            if encodeFullScreen(
-                commands,
-                target: dest,
-                pipeline: pipeline,
-                viewport: CGRect(origin: .zero, size: original),
-                configure: { encoder in
-                    encoder.setFragmentTexture(planes.luma, index: 0)
-                    encoder.setFragmentTexture(history, index: 1)
-                }
-            ) {
-                filtered = dest
-            }
-        }
-        let sourceLuma = filtered ?? planes.luma
-
-        func filter(_ targetTexture: MTLTexture, _ pipeline: MTLRenderPipelineState, scale: Bool)
-            -> Bool
-        {
-            var conversion = VideoColorConversion(pixelBuffer: frame)
-            var controls = SIMD4<Float>(
-                request.cleanBlocks ? 1 : 0,
-                request.sharpening,
-                scale ? 1 : 0,
-                request.deband ? 1 : 0
-            )
-            return encodeFullScreen(
-                commands,
-                target: targetTexture,
-                pipeline: pipeline,
-                viewport: CGRect(
-                    x: 0,
-                    y: 0,
-                    width: targetTexture.width,
-                    height: targetTexture.height
-                )
-            ) { encoder in
-                encoder.setFragmentTexture(sourceLuma, index: 0)
-                encoder.setFragmentTexture(planes.chroma, index: 1)
-                encoder.setFragmentBytes(
-                    &conversion,
-                    length: MemoryLayout<VideoColorConversion>.stride,
-                    index: 0
-                )
-                encoder.setFragmentBytes(
-                    &controls,
-                    length: MemoryLayout<SIMD4<Float>>.stride,
-                    index: 1
-                )
-            }
-        }
-
-        var usedFX = false
-        if scaling, !fxFailed, supportsUpscaling, let pipeline = renderPipelines.tvInput {
-            if let input = intermediateTextures.texture(
-                .converted,
-                width: planes.luma.width,
-                height: planes.luma.height,
-                format: .rgba16Float,
-                usage: [.renderTarget, .shaderRead]
-            ), filter(input, pipeline, scale: false),
-                let output = upscale(input, commands: commands, width: width, height: height)
-            {
-                usedFX = encodeFullScreen(
-                    commands,
-                    target: target.texture,
-                    pipeline: renderPipelines.rgb,
-                    viewport: CGRect(origin: .zero, size: size)
-                ) { $0.setFragmentTexture(output, index: 0) }
-            }
-            if !usedFX { fxFailed = true }
-        }
-
-        if !usedFX && !filter(target.texture, direct, scale: scaling) { return nil }
-        commands.commit()
-        commands.waitUntilCompleted()
-        withExtendedLifetime((planes, target.metalTexture)) {}
-        guard commands.status == .completed else {
-            if usedFX { fxFailed = true }
-            return nil
-        }
-        if let filtered {
-            lastLuma = filtered
-            lastTime = now
-            nextIsA.toggle()
-        }
-        activeEngine = usedFX ? "MetalFX" : "Metal"
-        return target.pixelBuffer
-    }
-    #endif
 
     func enhance(_ frame: CVPixelBuffer, request: EnhancementRequest, sourceSize: CGSize? = nil)
         -> CVPixelBuffer?
@@ -265,7 +136,7 @@ final class FrameEnhancer {
         return target.pixelBuffer
     }
 
-    private func makePlaneTextures(from frame: CVPixelBuffer) -> PlaneTextures? {
+    func makePlaneTextures(from frame: CVPixelBuffer) -> PlaneTextures? {
         guard CVPixelBufferGetPlaneCount(frame) == 2 else {
             log.error("Unsupported pixel format \(CVPixelBufferGetPixelFormatType(frame))")
 
@@ -336,7 +207,7 @@ final class FrameEnhancer {
     }
 
     @discardableResult
-    private func encodeFullScreen(
+    func encodeFullScreen(
         _ commands: MTLCommandBuffer,
         target: MTLTexture,
         pipeline: MTLRenderPipelineState,
@@ -371,7 +242,7 @@ final class FrameEnhancer {
         return true
     }
 
-    private func upscale(_ input: MTLTexture, commands: MTLCommandBuffer, width: Int, height: Int)
+    func upscale(_ input: MTLTexture, commands: MTLCommandBuffer, width: Int, height: Int)
         -> MTLTexture?
     {
         #if canImport(MetalFX)
@@ -437,7 +308,7 @@ final class FrameEnhancer {
 
     func clear() {
         #if os(tvOS)
-        lastLuma = nil
+        temporalHistory = TemporalHistory()
         #endif
         intermediateTextures.removeAll()
         #if canImport(MetalFX)

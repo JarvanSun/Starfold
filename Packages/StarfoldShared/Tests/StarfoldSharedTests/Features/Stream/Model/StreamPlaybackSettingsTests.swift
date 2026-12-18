@@ -146,6 +146,36 @@ struct StreamPlaybackSettingsTests {
     }
 
     @Test
+    func enhancementsThenCarryThePictureFilters() {
+        // Given
+        let preferences = Preferences(defaults: .dummyEmpty)
+        preferences.isDeblockingEnabled = true
+        preferences.isDebandingEnabled = true
+        preferences.isTemporalDenoisingEnabled = true
+
+        // When
+        let settings = StreamPlaybackSettings(
+            preferences: preferences,
+            picture: picture(),
+            touch: nil
+        )
+
+        // Then
+        #expect(
+            settings.enhancements
+                == .init(
+                    isUpscaling: preferences.isUpscalingEnabled,
+                    sharpening: Float(preferences.sharpening),
+                    fit: preferences.pictureFit,
+                    isToneMappingHDR: false,
+                    isDeblocking: true,
+                    isDebanding: true,
+                    isDenoising: true
+                )
+        )
+    }
+
+    @Test
     func enhancementsWhenThePlatformCannotEnhanceThenAreNone() {
         // When
         let settings = StreamPlaybackSettings(
@@ -185,6 +215,7 @@ private extension StreamPlaybackSettingsTests {
         .init(
             canFit: canFit,
             canEnhance: canEnhance,
+            isEnhancedByDefault: true,
             shouldKeepLastFrame: false,
             isHDRDisplayAvailable: isHDRDisplayAvailable
         )

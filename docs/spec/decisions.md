@@ -157,6 +157,13 @@ In StreamKit.
   being drawn); past that a frame is dropped, since a 5K buffer is about 59 MB.
 - **OutputTarget**: Output keeps the source's primaries and transfer function (BT.709 when
   untagged); tone-mapped output is half-float BT.2020 PQ, because 8-bit would band.
+- **StreamRenderer**: On Apple TV a frame goes straight to the video layer unless a picture
+  enhancement is on or earlier frames are still on the render queue, so frames stay in order when
+  the last enhancement is switched off.
+- **FrameEnhancer**: The picture filters hand the noise-reduction history over once per frame and
+  record it only after the command buffer completes, so a failed frame never feeds the next one.
+- **FrameEnhancer**: After MetalFX fails once on Apple TV the stream keeps to the Metal filter,
+  rather than paying for a failed attempt on every frame.
 - **FrameEnhancer**: The CoreVideo textures behind a frame's Metal textures live until the
   command buffer completes.
 - **SystemVideoPresenter**: The layer's sample-buffer renderer is taken once on the main actor and

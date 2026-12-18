@@ -12,10 +12,6 @@ import Metal
 import QuartzCore
 import os
 
-#if canImport(MetalFX)
-import MetalFX
-#endif
-
 #if os(macOS)
 import VideoToolbox
 #endif
@@ -35,7 +31,7 @@ public final class StreamRenderer: VideoFrameReceiving, @unchecked Sendable {
         )
         var drawableSize = CGSize.zero
         var displayMs: Double?
-        var pictureEngine: String?
+        var pictureEngine: PictureEngine?
         var upscaledTo: CGSize?
         var lastFrame: LastFrame?
     }
@@ -59,17 +55,8 @@ public final class StreamRenderer: VideoFrameReceiving, @unchecked Sendable {
 
     #endif
 
-    public var pictureEngine: String? { lock.withLock { $0.pictureEngine } }
-
-    public static var supportsTVMetalFX: Bool {
-        #if os(tvOS) && canImport(MetalFX)
-        guard #available(tvOS 27.2, *), let device = MTLCreateSystemDefaultDevice() else {
-            return false
-        }
-        return MTLFXSpatialScalerDescriptor.supportsDevice(device)
-        #else
-        return false
-        #endif
+    public var pictureEngine: PictureEngine? {
+        lock.withLock { $0.pictureEngine }
     }
 
     public var upscaledTo: CGSize? {
@@ -144,21 +131,22 @@ public final class StreamRenderer: VideoFrameReceiving, @unchecked Sendable {
         }
 
         #if os(tvOS)
-        let process = lock.withLock { state in
-            let e = state.enhancements
-            return e.isUpscaling || e.cleanBlocks || e.deband || e.temporal || e.sharpening > 0
-                || state.isDrainScheduled
+        let needsRenderQueue = lock.withLock {
+            $0.enhancements.isFiltering || $0.isDrainScheduled
         }
-        if process {
+        guard !needsRenderQueue else {
             schedule(DecodedFrame(pixelBuffer: pixelBuffer, timing: timing))
+
             return
         }
+
         lock.withLock {
             $0.pictureEngine = nil
             $0.upscaledTo = nil
         }
         let shownAt = systemVideoPresenter.enqueue(pixelBuffer, timing: timing)
         recordDisplayLatency((shownAt - timing.arrival) * 1000)
+
         fireFirstFrame()
         #elseif os(visionOS)
         let shownAt = systemVideoPresenter.enqueue(pixelBuffer, timing: timing)
@@ -248,18 +236,17 @@ public final class StreamRenderer: VideoFrameReceiving, @unchecked Sendable {
         hadQueueDrop: Bool
     ) {
         #if os(tvOS)
-        let pixelBuffer = frame.pixelBuffer
         let request = EnhancementRequest(
             isUpscaling: enhancements.isUpscaling,
             sharpening: enhancements.sharpening,
             fit: enhancements.fit,
             isToneMappingHDR: false,
             drawableSize: drawableSize,
-            cleanBlocks: enhancements.cleanBlocks,
-            deband: enhancements.deband,
-            temporal: enhancements.temporal
+            isDeblocking: enhancements.isDeblocking,
+            isDebanding: enhancements.isDebanding,
+            isDenoising: enhancements.isDenoising
         )
-        let output = frameEnhancer.enhanceTV(pixelBuffer, request: request) ?? pixelBuffer
+        let output = frameEnhancer.filter(frame.pixelBuffer, request: request) ?? frame.pixelBuffer
         lock.withLock { $0.pictureEngine = frameEnhancer.activeEngine }
         #else
         let request = enhancementRequest(enhancements, drawableSize: drawableSize)
@@ -277,8 +264,8 @@ public final class StreamRenderer: VideoFrameReceiving, @unchecked Sendable {
         } else {
             output = frame.pixelBuffer
         }
-
         #endif
+
         recordUpscaledSize(of: output, from: frame.pixelBuffer)
 
         let ready = DecodedFrameTiming(

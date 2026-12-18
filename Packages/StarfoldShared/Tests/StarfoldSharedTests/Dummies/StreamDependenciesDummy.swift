@@ -23,6 +23,7 @@ extension StreamDependencies {
                 pictureCapabilities: .init(
                     canFit: true,
                     canEnhance: false,
+                    isEnhancedByDefault: true,
                     shouldKeepLastFrame: false,
                     isHDRDisplayAvailable: nil
                 ),
