@@ -2,10 +2,9 @@
 //  FrameEnhancerPictureFilters.swift
 //  StreamKit
 //
-//  Created by Jiawen Sun on 2026/12/19.
+//  Created by Jiawen Sun on 2026/12/18.
 //
 
-#if os(tvOS)
 import CoreGraphics
 import CoreVideo
 import Metal
@@ -24,8 +23,7 @@ extension FrameEnhancer {
         activeEngine = nil
         let previous = temporalHistory.take()
         guard let planes = makePlaneTextures(from: frame),
-            let commands = commandQueue.makeCommandBuffer(),
-            let displayPipeline = renderPipelines.filterToDisplay
+            let commands = commandQueue.makeCommandBuffer()
         else { return nil }
 
         let sourceSize = CGSize(width: planes.luma.width, height: planes.luma.height)
@@ -56,7 +54,12 @@ extension FrameEnhancer {
         let usesMetalFX = isScaling && upscaleWithMetalFX(pass, to: target.texture)
         let isEncoded =
             usesMetalFX
-            || encode(pass, to: target.texture, pipeline: displayPipeline, isScaling: isScaling)
+            || encode(
+                pass,
+                to: target.texture,
+                pipeline: renderPipelines.filterToDisplay,
+                isScaling: isScaling
+            )
         guard isEncoded else { return nil }
 
         commands.commit()
@@ -85,7 +88,7 @@ extension FrameEnhancer {
         at time: CFTimeInterval,
         commands: MTLCommandBuffer
     ) -> MTLTexture? {
-        guard let pipeline = renderPipelines.denoise,
+        guard
             let destination = intermediateTextures.texture(
                 temporalHistory.nextRole,
                 width: luma.width,
@@ -99,7 +102,7 @@ extension FrameEnhancer {
         let isEncoded = encodeFullScreen(
             commands,
             target: destination,
-            pipeline: pipeline,
+            pipeline: renderPipelines.denoise,
             viewport: CGRect(x: 0, y: 0, width: luma.width, height: luma.height)
         ) { encoder in
             encoder.setFragmentTexture(luma, index: 0)
@@ -110,21 +113,15 @@ extension FrameEnhancer {
     }
 
     private func upscaleWithMetalFX(_ pass: FilterPass, to target: MTLTexture) -> Bool {
-        guard !hasMetalFXFailed, supportsUpscaling,
-            let pipeline = renderPipelines.filterToUpscaler
-        else { return false }
+        guard !hasMetalFXFailed, supportsUpscaling else { return false }
 
-        let isEncoded = encodeMetalFX(pass, to: target, pipeline: pipeline)
+        let isEncoded = encodeMetalFX(pass, to: target)
         hasMetalFXFailed = !isEncoded
 
         return isEncoded
     }
 
-    private func encodeMetalFX(
-        _ pass: FilterPass,
-        to target: MTLTexture,
-        pipeline: MTLRenderPipelineState
-    ) -> Bool {
+    private func encodeMetalFX(_ pass: FilterPass, to target: MTLTexture) -> Bool {
         guard
             let input = intermediateTextures.texture(
                 .converted,
@@ -132,7 +129,8 @@ extension FrameEnhancer {
                 height: pass.luma.height,
                 format: .rgba16Float,
                 usage: [.renderTarget, .shaderRead]
-            ), encode(pass, to: input, pipeline: pipeline, isScaling: false),
+            ),
+            encode(pass, to: input, pipeline: renderPipelines.filterToUpscaler, isScaling: false),
             let output = upscale(
                 input,
                 commands: pass.commands,
@@ -184,4 +182,3 @@ extension FrameEnhancer {
         }
     }
 }
-#endif

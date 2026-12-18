@@ -128,6 +128,64 @@ struct FrameInterpolatorTests {
         try expectMatchingFormat(enhancedOutput.pixelBuffer, source: enhancedSource)
     }
 
+    @Test(
+        .enabled(
+            if: VTLowLatencyFrameInterpolationConfiguration.isSupported,
+            "needs VideoToolbox frame interpolation"
+        )
+    )
+    func releaseThenTheNextPrepareBuildsAWorkingSessionAgain() async throws {
+        // Given
+        let device = try #require(MTLCreateSystemDefaultDevice())
+        let interpolator = FrameInterpolator(metalDevice: device)
+        let pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
+        let previous = try makeFrame(
+            width: 1280,
+            height: 720,
+            pixelFormat: pixelFormat,
+            rtp: 0,
+            barX: 180
+        )
+        let current = try makeFrame(
+            width: 1280,
+            height: 720,
+            pixelFormat: pixelFormat,
+            rtp: 3_000,
+            barX: 210
+        )
+        let format = try #require(FrameInterpolator.Format(current.pixelBuffer))
+        let hardwareWarmUpAllowance: CFTimeInterval = 10
+        let ready = Eventually(timeout: .seconds(hardwareWarmUpAllowance))
+        try #require(await ready.holds { interpolator.prepare(format, targetRate: .sixtyFPS) })
+        let first = interpolator.generate(
+            previous: previous,
+            current: current,
+            enhancement: nil,
+            deadline: CACurrentMediaTime() + hardwareWarmUpAllowance
+        )
+
+        // When
+        interpolator.release()
+        let afterRelease = interpolator.generate(
+            previous: previous,
+            current: current,
+            enhancement: nil,
+            deadline: CACurrentMediaTime() + hardwareWarmUpAllowance
+        )
+        try #require(await ready.holds { interpolator.prepare(format, targetRate: .sixtyFPS) })
+        let second = interpolator.generate(
+            previous: previous,
+            current: current,
+            enhancement: nil,
+            deadline: CACurrentMediaTime() + hardwareWarmUpAllowance
+        )
+
+        // Then
+        #expect(first != nil)
+        #expect(afterRelease == nil)
+        #expect(second != nil)
+    }
+
     @Test
     func formatWhenResolutionOrPixelFormatIsUnsupportedThenRejectsTheBuffer() throws {
         // Given

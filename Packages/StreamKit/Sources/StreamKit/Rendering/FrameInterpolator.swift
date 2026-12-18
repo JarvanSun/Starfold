@@ -45,6 +45,7 @@ final class FrameInterpolator: FrameInterpolating, @unchecked Sendable {
         var targetRate: FrameGenerationRate?
         var isReady = false
         var isBusy = false
+        var isReleasePending = false
     }
 
     private let metalDevice: MTLDevice
@@ -70,10 +71,8 @@ final class FrameInterpolator: FrameInterpolating, @unchecked Sendable {
             queue.async { [self] in
                 session = nil
                 session = FrameInterpolationSession(format: format, targetRate: targetRate)
-                status.withLock {
-                    $0.isReady = session != nil
-                    $0.isBusy = false
-                }
+                status.withLock { $0.isReady = session != nil }
+                finishWork()
             }
         }
 
@@ -102,7 +101,7 @@ final class FrameInterpolator: FrameInterpolating, @unchecked Sendable {
         let finished = DispatchSemaphore(value: 0)
         queue.async { [self] in
             guard CACurrentMediaTime() < deadline else {
-                status.withLock { $0.isBusy = false }
+                finishWork()
                 finished.signal()
 
                 return
@@ -110,7 +109,7 @@ final class FrameInterpolator: FrameInterpolating, @unchecked Sendable {
 
             interpolate(previous: previous, current: current) { [self] frame in
                 defer {
-                    status.withLock { $0.isBusy = false }
+                    finishWork()
                     finished.signal()
                 }
                 guard let frame, let session, CACurrentMediaTime() < deadline else { return }
@@ -152,11 +151,35 @@ final class FrameInterpolator: FrameInterpolating, @unchecked Sendable {
     }
 
     func release() {
-        status.withLock { $0 = State() }
+        let isIdle = status.withLock { state in
+            let isBusy = state.isBusy
+            state = State(isBusy: isBusy, isReleasePending: isBusy)
+
+            return !isBusy
+        }
+        guard isIdle else { return }
+
         queue.async { [self] in
+            let isStillIdle = status.withLock { $0.format == nil && !$0.isBusy }
+            guard isStillIdle else { return }
+
             session = nil
             enhancer = nil
         }
+    }
+
+    private func finishWork() {
+        let shouldRelease = status.withLock { state in
+            defer { state.isReleasePending = false }
+
+            state.isBusy = false
+
+            return state.isReleasePending
+        }
+        guard shouldRelease else { return }
+
+        session = nil
+        enhancer = nil
     }
 
     private func interpolate(

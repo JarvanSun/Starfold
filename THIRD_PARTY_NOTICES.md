@@ -134,7 +134,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## libvpx VP8 simple filter, adapted for decoded luma
+## libvpx VP8 simple filter, adapted for decoded luma in `StreamShaders.metal`
 
 https://github.com/webmproject/libvpx/blob/main/vp8/common/loopfilter_filters.c
 
@@ -201,7 +201,7 @@ for these implementations of WebM shall terminate as of the date such
 litigation is filed.
 ```
 
-## ReShade Deband.fx, adapted for Metal luma
+## ReShade Deband.fx, adapted for Metal luma in `StreamShaders.metal`
 
 https://github.com/crosire/reshade-shaders/blob/slim/Shaders/Deband.fx
 
@@ -238,7 +238,7 @@ https://github.com/crosire/reshade-shaders/blob/slim/Shaders/Deband.fx
  */
 ```
 
-## GPUImage low-pass feedback design
+## GPUImage low-pass feedback design, adapted in `StreamShaders.metal`
 
 https://github.com/BradLarson/GPUImage/blob/master/framework/Source/GPUImageLowPassFilter.m
 

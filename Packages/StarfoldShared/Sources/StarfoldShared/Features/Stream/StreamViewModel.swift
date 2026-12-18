@@ -365,7 +365,7 @@ public final class StreamViewModel {
         statistics.pictureEngine = renderer?.pictureEngine
         statistics.upscaledTo = renderer?.upscaledTo
         statistics.isToneMapped = renderer?.isToneMapping ?? false
-        if playbackSettings.isGeneratingFrames {
+        if appliedSettings?.isGeneratingFrames == true {
             statistics.generatedFramesPerSecond = renderer?.generatedFramesPerSecond
         }
         self.statistics = statistics
@@ -386,7 +386,7 @@ public final class StreamViewModel {
         log.info(
             "Pacing 5s: \(String(describing: self.preferences.pacingMode), privacy: .public) \(Int(pacing.pacingDelayMs.rounded())) ms, late \(pacing.lateFrames) frames"
         )
-        if playbackSettings.isGeneratingFrames {
+        if appliedSettings?.isGeneratingFrames == true {
             renderer.logFrameGeneration()
         }
     }

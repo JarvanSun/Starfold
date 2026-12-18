@@ -8,9 +8,9 @@
 import Metal
 
 struct RenderPipelines {
-    let denoise: MTLRenderPipelineState?
-    let filterToDisplay: MTLRenderPipelineState?
-    let filterToUpscaler: MTLRenderPipelineState?
+    let denoise: MTLRenderPipelineState
+    let filterToDisplay: MTLRenderPipelineState
+    let filterToUpscaler: MTLRenderPipelineState
     let rgb: MTLRenderPipelineState
     let pq: MTLRenderPipelineState
     let yuvToTexture: MTLRenderPipelineState
@@ -18,15 +18,9 @@ struct RenderPipelines {
 
     init(device: MTLDevice, library: MTLLibrary) throws {
         let builder = PipelineBuilder(device: device, library: library)
-        #if os(tvOS)
-        denoise = try? builder.renderPipeline(fragment: .denoise, format: .r16Float)
-        filterToDisplay = try? builder.renderPipeline(fragment: .filter, format: .bgra8Unorm)
-        filterToUpscaler = try? builder.renderPipeline(fragment: .filter, format: .rgba16Float)
-        #else
-        denoise = nil
-        filterToDisplay = nil
-        filterToUpscaler = nil
-        #endif
+        denoise = try builder.renderPipeline(fragment: .denoise, format: .r16Float)
+        filterToDisplay = try builder.renderPipeline(fragment: .filter, format: .bgra8Unorm)
+        filterToUpscaler = try builder.renderPipeline(fragment: .filter, format: .rgba16Float)
         rgb = try builder.renderPipeline(fragment: .rgb, format: .bgra8Unorm)
         pq = try builder.renderPipeline(fragment: .toneMapPQ, format: .rgba16Float)
         yuvToTexture = try builder.renderPipeline(fragment: .yuv, format: .rgba16Float)

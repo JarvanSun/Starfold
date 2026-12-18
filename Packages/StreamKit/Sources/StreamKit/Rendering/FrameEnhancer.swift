@@ -27,11 +27,9 @@ final class FrameEnhancer {
     let outputPool: OutputBufferPool
     let intermediateTextures: IntermediateTextures
 
-    #if os(tvOS)
     var activeEngine: PictureEngine?
     var hasMetalFXFailed = false
     var temporalHistory = TemporalHistory()
-    #endif
 
     private let metalDevice: MTLDevice
     private let textureCache: CVMetalTextureCache
@@ -307,9 +305,7 @@ final class FrameEnhancer {
     }
 
     func clear() {
-        #if os(tvOS)
         temporalHistory = TemporalHistory()
-        #endif
         intermediateTextures.removeAll()
         #if canImport(MetalFX)
         cachedScaler = nil

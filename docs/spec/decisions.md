@@ -148,7 +148,8 @@ In StreamKit.
   the enhanced size, avoiding a separate resize. When restoring the source size it copies the
   original clean aperture, which resizing can round.
 - **FrameInterpolator**: Turning frame generation off releases the VideoToolbox session and its
-  buffer pools; they are rebuilt when it is turned on again.
+  buffer pools once any picture still being processed has finished, so a session never ends
+  under its own request; they are rebuilt when it is turned on again.
 - **StreamRenderer**: `clear()` empties the video layer on the render queue, after any frame being
   drawn, so that frame cannot reappear.
 - **StreamRenderer**: The kept last frame holds one decoder buffer; the platform decides whether
@@ -162,6 +163,8 @@ In StreamKit.
   the last enhancement is switched off.
 - **FrameEnhancer**: The picture filters hand the noise-reduction history over once per frame and
   record it only after the command buffer completes, so a failed frame never feeds the next one.
+- **FrameEnhancer**: The picture filters use no Apple TV API and compile everywhere, so the
+  package tests run them on the Mac.
 - **FrameEnhancer**: After MetalFX fails once on Apple TV the stream keeps to the Metal filter,
   rather than paying for a failed attempt on every frame.
 - **FrameEnhancer**: The CoreVideo textures behind a frame's Metal textures live until the

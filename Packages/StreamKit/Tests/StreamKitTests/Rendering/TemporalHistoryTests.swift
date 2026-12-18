@@ -2,7 +2,7 @@
 //  TemporalHistoryTests.swift
 //  StreamKitTests
 //
-//  Created by Jiawen Sun on 2026/12/19.
+//  Created by Jiawen Sun on 2026/12/18.
 //
 
 import Metal
@@ -10,6 +10,7 @@ import Testing
 
 @testable import StreamKit
 
+@Suite(.enabled(if: MTLCreateSystemDefaultDevice() != nil, "needs a Metal device"))
 struct TemporalHistoryTests {
     @Test
     func takeWhenNothingIsRecordedThenIsNil() {
