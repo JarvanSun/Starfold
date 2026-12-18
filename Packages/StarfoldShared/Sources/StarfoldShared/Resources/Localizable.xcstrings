@@ -355,24 +355,6 @@
         }
       }
     },
-    "library.game.input.mouseAndKeyboard" : {
-      "comment" : "Game page: input badge for mouse and keyboard support",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mouse & Keyboard"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "鼠标和键盘"
-          }
-        }
-      }
-    },
     "library.game.input.touch" : {
       "comment" : "Game page: input badge for touch support",
       "extractionState" : "manual",

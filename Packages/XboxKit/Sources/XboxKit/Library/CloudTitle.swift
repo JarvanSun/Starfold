@@ -45,10 +45,6 @@ public struct CloudTitle: Codable, Sendable, Hashable, Identifiable {
         return hasTouchInput || !touchBundleIDs.isEmpty
     }
 
-    public var supportsMouseAndKeyboard: Bool {
-        supportedInputTypes.contains("MKB")
-    }
-
     public init(
         id: String,
         productID: String,
