@@ -48,7 +48,7 @@ public struct StatisticsReadout {
         switch kind {
         case .resolution: statistics.resolution.map(resolution(_:))
         case .codec: statistics.codec
-        case .upscaled: statistics.upscaledTo.map(upscaled(to:))
+        case .upscaled: statistics.upscaledTo.map(upscaled(to:)) ?? statistics.pictureEngine
         case .dynamicRange: toneMapping
         case .lowered: loweredFrom.map(lowered(from:))
         case .frameRate: statistics.framesPerSecond.map(frameRate(_:))
@@ -76,7 +76,7 @@ public struct StatisticsReadout {
     }
 
     private func upscaled(to size: CGSize) -> String {
-        [dimensions(of: size), "MetalFX"].joined(separator: separator)
+        [dimensions(of: size), statistics.pictureEngine ?? "MetalFX"].joined(separator: separator)
     }
 
     private func lowered(from quality: StreamQuality) -> String {

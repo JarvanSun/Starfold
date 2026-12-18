@@ -664,6 +664,142 @@
         }
       }
     },
+    "settings.tvClean" : {
+      "comment": "Apple TV picture settings: Deblock compression edges",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deblock compression edges"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "去块效应（减轻压缩色块）"
+          }
+        }
+      }
+    },
+    "settings.tvDeband" : {
+      "comment": "Apple TV picture settings: Deband gradients",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deband gradients"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "去色带（平滑渐变）"
+          }
+        }
+      }
+    },
+    "settings.tvTemporal" : {
+      "comment": "Apple TV picture settings: Temporal noise reduction",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Temporal noise reduction"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "时域降噪（静态区域）"
+          }
+        }
+      }
+    },
+    "settings.tvDetail" : {
+      "comment": "Apple TV picture settings: Light detail enhancement",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Light detail enhancement"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "轻度细节增强"
+          }
+        }
+      }
+    },
+    "settings.tvScale" : {
+      "comment": "Apple TV picture settings: Spatial upscaling",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spatial upscaling"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "空间超分辨率"
+          }
+        }
+      }
+    },
+    "settings.tvMetal" : {
+      "comment": "Apple TV picture settings: Picture enhancement",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Picture enhancement"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面增强"
+          }
+        }
+      }
+    },
+    "settings.tvMetal.help" : {
+      "comment": "Apple TV picture settings: MetalFX unavailable. Metal scaling follows the display resolution. Try block reduction first. Turn all filters off for original video.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MetalFX unavailable. Metal scaling follows the display resolution. Try block reduction first. Turn all filters off for original video."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本机当前无法使用 MetalFX。超分使用 Metal，按显示分辨率放大。建议先试减轻色块，全部关闭恢复原画。"
+          }
+        }
+      }
+    },
+    "settings.tvFX.help" : {
+      "comment": "Apple TV picture settings: MetalFX supported. Upscaling uses MetalFX when the display is larger than the stream, with Metal fallback. See statistics for the active mode.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MetalFX supported. Upscaling uses MetalFX when the display is larger than the stream, with Metal fallback. See statistics for the active mode."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本机支持 MetalFX。显示分辨率高于串流时优先使用 MetalFX，必要时回退到 Metal。可在统计中查看实际模式。"
+          }
+        }
+      }
+    },
     "settings.picture.header" : {
       "comment" : "Settings: header of the picture section",
       "localizations" : {

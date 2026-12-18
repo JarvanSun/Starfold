@@ -362,6 +362,7 @@ public final class StreamViewModel {
     private func record(_ statistics: StreamStatistics) {
         var statistics = statistics
         statistics.displayMs = renderer?.displayLatencyMs
+        statistics.pictureEngine = renderer?.pictureEngine
         statistics.upscaledTo = renderer?.upscaledTo
         statistics.isToneMapped = renderer?.isToneMapping ?? false
         #if os(macOS)

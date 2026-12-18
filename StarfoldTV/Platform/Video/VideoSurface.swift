@@ -30,6 +30,8 @@ final class VideoSurface: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
 
+        let scale = max(1, window?.windowScene?.screen.nativeScale ?? traitCollection.displayScale)
+        renderer.setDrawableSize(CGSize(width: bounds.width * scale, height: bounds.height * scale))
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         renderer.systemVideoPresenter.layer.frame = bounds

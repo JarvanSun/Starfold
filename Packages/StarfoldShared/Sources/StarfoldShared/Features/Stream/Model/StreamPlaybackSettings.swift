@@ -10,6 +10,7 @@ import QuartzCore
 import StreamKit
 
 struct StreamPlaybackSettings: Equatable, Sendable {
+    let cleanBlocks: Bool, deband: Bool, temporal: Bool
     let pacing: PacingMode
     let fit: PictureFit
     let isUpscalingEnabled: Bool
@@ -54,7 +55,10 @@ struct StreamPlaybackSettings: Equatable, Sendable {
             isUpscaling: isUpscalingEnabled,
             sharpening: Float(sharpening),
             fit: fit,
-            isToneMappingHDR: isToneMappingHDR
+            isToneMappingHDR: isToneMappingHDR,
+            cleanBlocks: cleanBlocks,
+            deband: deband,
+            temporal: temporal
         )
     }
 
@@ -65,12 +69,23 @@ struct StreamPlaybackSettings: Equatable, Sendable {
     init(preferences: Preferences, picture: PictureCapabilities, touch: TouchPlatform?) {
         pacing = preferences.pacingMode
         fit = preferences.pictureFit
+        #if os(tvOS)
+        isUpscalingEnabled = preferences.tvScale
+        sharpening = preferences.tvDetail ? 0.3 : 0
+        cleanBlocks = preferences.tvClean
+        deband = preferences.tvDeband
+        temporal = preferences.tvTemporal
+        #else
         isUpscalingEnabled = preferences.isUpscalingEnabled
         #if os(macOS)
         isFrameGenerationEnabled = preferences.isFrameGenerationEnabled
         isHighRefreshFrameGenerationEnabled = preferences.isHighRefreshFrameGenerationEnabled
         #endif
         sharpening = preferences.sharpening
+        cleanBlocks = false
+        deband = false
+        temporal = false
+        #endif
         isToneMappingEnabled = preferences.isHDRToneMappingEnabled
         soundStage = preferences.soundStage
         canFit = picture.canFit

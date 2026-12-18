@@ -9,6 +9,7 @@ import Metal
 
 final class IntermediateTextures {
     enum Role {
+        case historyA, historyB
         case converted
         case upscaled
         case sharpened
