@@ -113,10 +113,10 @@ endorsed by Microsoft.
 - Quality and bitrate are fixed per session: changing one mid-stream offers to restart the stream
   (Mac). Stay Connected When Idle applies from the next console stream. Every other setting
   applies at once; a Buffer switch keeps queued frames.
-- Stay Connected When Idle (idle keepalive) holds a console stream for the chosen time after the last controller
-  input: the screen stays awake during the stream and the left stick gets a brief nudge while
-  idle, which a game with a small dead zone may notice. Past that time, or on Xbox Default, the
-  Xbox's idle warning ends the stream. Cloud streams are unaffected.
+- Stay Connected When Idle (idle keepalive) holds a console stream for the chosen time after the
+  last controller input: the screen stays awake during the stream and the left stick gets a brief
+  nudge while idle, which a game with a small dead zone may notice. Past that time, or on Xbox
+  Default, the Xbox's idle warning ends the stream. Cloud streams are unaffected.
 - On Apple TV each picture enhancement is its own switch and runs on the device. With all of
   them off the stream reaches the screen untouched.
 - The stream is at most 1440p; upscaling renders it at the picture's size on screen. HDR tone
