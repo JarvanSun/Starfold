@@ -186,27 +186,31 @@ struct HostChannelsTests {
     }
 
     @Test
-    func receivedWhenIdleWarningThenAcknowledgesWithoutEndingSession() throws {
-        var channels = makeChannels()
-        let event = try envelope(
-            type: "TransactionStart",
-            target: "/streaming/sessionLifetimeManagement/serverInitiatedDisconnect",
-            content: #"{"reason":"WarningForBeingIdle"}"#
-        )
+    func receivedWhenIdleWarningWithIdleKeepAliveThenAcknowledgesWithoutEndingTheStream() throws {
+        // Given
+        var channels = makeChannels(idleKeepAliveLimit: .seconds(300))
+        let warning = try idleWarning()
 
-        let actions = channels.received(event, on: .message, timestamp: 0)
+        // When
+        let actions = channels.received(warning, on: .message, timestamp: 0)
 
-        #expect(actions.count == 2)
-        #expect(actions.last == .idleWarning)
+        // Then
         let reply = try #require(sentData(in: actions, on: .message).first)
         #expect(try object(reply)["type"] as? String == "TransactionComplete")
+        #expect(actions.last == .idleWarning)
     }
 
     @Test
-    func consoleIdleKeepAliveStopsAtSelectedLimit() {
-        #expect(!ConsoleIdleKeepAlive.system.allowsKeepAlive(idleFor: .zero))
-        #expect(ConsoleIdleKeepAlive.fiveMinutes.allowsKeepAlive(idleFor: .seconds(299)))
-        #expect(!ConsoleIdleKeepAlive.fiveMinutes.allowsKeepAlive(idleFor: .seconds(300)))
+    func receivedWhenIdleWarningWithoutIdleKeepAliveThenEndsTheStream() throws {
+        // Given
+        var channels = makeChannels()
+        let warning = try idleWarning()
+
+        // When
+        let actions = channels.received(warning, on: .message, timestamp: 0)
+
+        // Then
+        #expect(actions.last == .end(.hostEnded))
     }
 
     @Test
@@ -317,6 +321,7 @@ private extension HostChannelsTests {
         quality: StreamQuality = .high,
         isResolutionFixed: Bool = false,
         touchCapabilities: TouchCapabilities? = nil,
+        idleKeepAliveLimit: Duration? = nil,
         opening labels: [DataChannelLabel] = []
     ) -> HostChannels {
         var channels = HostChannels(
@@ -324,7 +329,8 @@ private extension HostChannelsTests {
                 quality: quality,
                 isResolutionFixed: isResolutionFixed,
                 clientAppInstallID: UUID(),
-                touchCapabilities: touchCapabilities
+                touchCapabilities: touchCapabilities,
+                idleKeepAliveLimit: idleKeepAliveLimit
             ),
             messageChannel: .init(correlationBase: "abc")
         )
@@ -334,6 +340,14 @@ private extension HostChannelsTests {
         }
 
         return channels
+    }
+
+    func idleWarning() throws -> Data {
+        try envelope(
+            type: "TransactionStart",
+            target: "/streaming/sessionLifetimeManagement/serverInitiatedDisconnect",
+            content: #"{"reason":"WarningForBeingIdle"}"#
+        )
     }
 
     func envelope(type: String, target: String = "", content: String = "{}") throws -> Data {

@@ -314,6 +314,35 @@ struct StreamViewModelTests {
         #expect(stream.isShowingStatistics == isChosen)
     }
 
+    @Test(arguments: [(ConsoleIdleKeepAlive.off, false), (.thirtyMinutes, true)])
+    func keepsDisplayAwakeWhileStreamingThenFollowsIdleKeepAlive(
+        keepAlive: ConsoleIdleKeepAlive,
+        isAwake: Bool
+    ) async {
+        // Given
+        let preferences = Preferences(defaults: .dummyEmpty)
+        preferences.consoleIdleKeepAlive = keepAlive
+
+        // When
+        let stream = await makeStreamingStream(preferences: preferences)
+
+        // Then
+        #expect(stream.keepsDisplayAwake == isAwake)
+    }
+
+    @Test
+    func keepsDisplayAwakeBeforeStreamingThenIsFalse() {
+        // Given
+        let preferences = Preferences(defaults: .dummyEmpty)
+        preferences.consoleIdleKeepAlive = .thirtyMinutes
+
+        // When
+        let stream = makeStream(service: StreamServiceStub(), preferences: preferences)
+
+        // Then
+        #expect(!stream.keepsDisplayAwake)
+    }
+
     @Test
     func isShowingStatisticsBeforeStreamingThenIsFalse() {
         // Given
