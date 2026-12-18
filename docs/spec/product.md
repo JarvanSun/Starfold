@@ -86,6 +86,7 @@ endorsed by Microsoft.
 | Cloud quality | Automatic | All |
 | Cellular quality | 720p | iPhone, iPad with cellular |
 | Maximum bitrate | Automatic | All |
+| Remote Play idle keepalive | Xbox Default | Apple TV |
 | MetalFX upscaling | On | Mac |
 | Sharpening | Low | Mac |
 | Picture Mode | Fit | Mac, Apple TV, iPhone, iPad |
@@ -103,7 +104,12 @@ endorsed by Microsoft.
   Pass, cloud streams at 1080p, never 1440p.
 - Cellular quality caps both qualities for the whole of a stream that starts on cellular data.
 - Quality and bitrate are fixed per session: changing one mid-stream offers to restart the stream
-  (Mac). Every other setting applies at once; a Buffer switch keeps queued frames.
+  (Mac). Remote Play idle keepalive applies to the next console stream on Apple TV. Other
+  settings apply at once. A Buffer switch keeps queued frames.
+- On Apple TV, choose Xbox Default or 5, 10, 15, 30, 60 or 120 minutes. A timed setting keeps
+  the display awake in the foreground and briefly nudges the left stick while idle. Games with
+  small dead zones may react. Controller activity restarts the timer. Expiry stops the extra
+  keepalive and leaves disconnection to the Xbox. Cloud gaming is unaffected.
 - The stream is at most 1440p; upscaling renders it at the picture's size on screen. HDR tone
   mapping spreads it over the screen's HDR range and says it is not native HDR.
 - Touch haptics: a tap on a touch control and, with no controller, host rumble play on the device.

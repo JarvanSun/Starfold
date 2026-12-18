@@ -24,6 +24,9 @@ public final class Preferences {
     var maxBitrateMbps: Int {
         didSet { defaults.set(maxBitrateMbps, for: .maxBitrate) }
     }
+    var consoleIdleKeepAlive: ConsoleIdleKeepAlive {
+        didSet { defaults.set(consoleIdleKeepAlive.rawValue, for: .consoleIdleKeepAlive) }
+    }
     var pacingMode: PacingMode {
         didSet { defaults.set(pacingMode.rawValue, for: .pacingMode) }
     }
@@ -113,6 +116,8 @@ public final class Preferences {
             defaults.string(for: .cellularQuality).map(QualityChoice.init(storageValue:))
             ?? factorySettings.cellularQuality
         maxBitrateMbps = defaults.object(for: .maxBitrate) ?? factorySettings.maxBitrateMbps
+        let idleMinutes: Int = defaults.object(for: .consoleIdleKeepAlive) ?? 0
+        consoleIdleKeepAlive = ConsoleIdleKeepAlive(rawValue: idleMinutes) ?? .system
         isUpscalingEnabled = defaults.object(for: .upscaling) ?? factorySettings.isUpscalingEnabled
         sharpening = defaults.object(for: .sharpening) ?? factorySettings.sharpening
         shouldShowStatistics = defaults.bool(for: .showStatistics)
@@ -190,6 +195,7 @@ private enum PreferenceKey: String {
     case cloudQuality
     case cellularQuality
     case maxBitrate
+    case consoleIdleKeepAlive
     case upscaling
     case sharpening
     case showStatistics

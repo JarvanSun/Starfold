@@ -698,6 +698,74 @@
         }
       }
     },
+    "settings.consoleIdleKeepAlive.footer" : {
+      "comment" : "Explains the idle stick movement, its possible gameplay effect and when the setting applies.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keeps the display awake and nudges the left stick for 32 ms every 30 seconds while idle. May move characters in low-deadzone games. Applies next Remote Play session."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下次主机串流生效。空闲期间保持屏幕唤醒，每 30 秒轻推左摇杆约 32 毫秒。低死区游戏可能轻微移动。到时停止保活。"
+          }
+        }
+      }
+    },
+    "settings.consoleIdleKeepAlive.minutes %lld" : {
+      "comment" : "Number of minutes to keep a console stream active after controller input stops.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld min"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 分钟"
+          }
+        }
+      }
+    },
+    "settings.consoleIdleKeepAlive.system" : {
+      "comment" : "Default choice that leaves idle disconnection to the Xbox.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xbox Default"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "由 Xbox 决定"
+          }
+        }
+      }
+    },
+    "settings.consoleIdleKeepAlive.title" : {
+      "comment" : "Duration picker for keeping an idle console stream active on Apple TV.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remote Play Idle Keepalive"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主机串流空闲保活"
+          }
+        }
+      }
+    },
     "settings.quality.bitrate.title" : {
       "comment" : "Settings: picker for maximum streaming bitrate",
       "localizations" : {

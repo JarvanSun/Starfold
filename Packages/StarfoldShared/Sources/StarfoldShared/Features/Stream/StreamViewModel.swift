@@ -67,6 +67,8 @@ public final class StreamViewModel {
         SharpeningLevel.allCases
     }
 
+    public var keepsDisplayAwake: Bool { streamConnection?.keepsDisplayAwake == true }
+
     public var isStreaming: Bool {
         phase == .streaming
     }
@@ -256,7 +258,8 @@ public final class StreamViewModel {
             maxBitrateKbps: settings.maxBitrateKbps,
             gameLocale: preferences.effectiveGameLanguage,
             clientAppInstallID: preferences.clientAppInstallID,
-            touchCapabilities: streamDependencies.touchPlatform?.capabilities
+            touchCapabilities: streamDependencies.touchPlatform?.capabilities,
+            consoleIdleKeepAlive: settings.consoleIdleKeepAlive
         )
 
         startedAt = .now

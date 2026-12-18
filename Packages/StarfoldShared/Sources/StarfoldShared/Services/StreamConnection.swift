@@ -8,6 +8,7 @@
 import StreamKit
 
 public nonisolated protocol StreamConnection: Sendable {
+    var keepsDisplayAwake: Bool { get }
     var updates: AsyncStream<StreamUpdate> { get }
 
     func start(sink: VideoFrameReceiving) async
@@ -18,4 +19,8 @@ public nonisolated protocol StreamConnection: Sendable {
     func answerDialog(id: String, buttonIndex: Int) async
     func answerKeyboard(id: String, text: String?) async
     func announceTouchBundle(version: String, versionName: String) async
+}
+
+public extension StreamConnection {
+    nonisolated var keepsDisplayAwake: Bool { false }
 }

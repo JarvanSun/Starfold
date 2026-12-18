@@ -13,6 +13,7 @@ enum MessageChannelEvent: Equatable, Sendable {
     case dialog(SystemDialogRequest)
     case dialogCancelled(id: String)
     case serverDisconnect
+    case serverIdleWarning
     case touchControls(TouchControlsCommand)
     case runningTitle(RunningTitle)
 }

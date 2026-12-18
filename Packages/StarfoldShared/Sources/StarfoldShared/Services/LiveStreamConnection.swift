@@ -11,6 +11,8 @@ struct LiveStreamConnection: StreamConnection {
     private let streamController: StreamController
     private let streamRuntime: StreamRuntime
 
+    var keepsDisplayAwake: Bool { streamController.keepsDisplayAwake }
+
     var updates: AsyncStream<StreamUpdate> {
         streamController.updates
     }
