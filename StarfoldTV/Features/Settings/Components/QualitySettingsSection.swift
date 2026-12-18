@@ -6,6 +6,7 @@
 //
 
 import StarfoldShared
+import StreamKit
 import SwiftUI
 
 struct QualitySettingsSection: View {
@@ -34,6 +35,22 @@ struct QualitySettingsSection: View {
             Text("settings.quality.header")
         } footer: {
             Text("settings.quality.footer")
+        }
+
+        Section {
+            ChoiceLink(
+                "settings.consoleIdleKeepAlive.title",
+                selection: $settingsViewModel.consoleIdleKeepAlive,
+                choices: ConsoleIdleKeepAlive.allCases
+            ) { option in
+                if option == .system {
+                    Text("settings.consoleIdleKeepAlive.system")
+                } else {
+                    Text("settings.consoleIdleKeepAlive.minutes \(option.rawValue)")
+                }
+            }
+        } footer: {
+            Text("settings.consoleIdleKeepAlive.footer")
         }
     }
 }

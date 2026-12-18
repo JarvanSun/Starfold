@@ -243,7 +243,7 @@ Message envelope: `type`, `id` (lowercase UUID; replies reuse the id they answer
 |---|---|
 | `/streaming/systemUi/messages/ShowMessageDialog` | `TitleText`, `ContentText`, non-empty `CommandLabel1…3`, `DefaultIndex`, `CancelIndex`. Reply `TransactionComplete` with `{"Result": <0-based button index>}`. |
 | `/streaming/systemUi/messages/ShowVirtualKeyboard` | `TitleText`, `DescriptionText`, `DefaultText`, `MaxLength`. Reply `TransactionComplete` with `{"Text": …}`, or `ReceiverCancel` on cancel. |
-| `/streaming/sessionLifetimeManagement/serverInitiatedDisconnect` | Reply `TransactionComplete` with `{}` if a transaction, then stop with `.hostEnded`. |
+| `/streaming/sessionLifetimeManagement/serverInitiatedDisconnect` | Reply `TransactionComplete` with `{}` if a transaction. Stop with `.hostEnded` except for `WarningForBeingIdle` during Apple TV console streaming. |
 | `/streaming/properties/titleinfo` | `titleid` (a hex string kept as sent; a number becomes uppercase hex) and `focus` (true when absent), keys matched in any case. No reply. Ignored without a title id. |
 | `/streaming/touchcontrols/…` | The five targets in [Touch](#touch-iphone-ipad). Any other target here: `ReceiverCancel` for a transaction, else ignored. |
 | anything else | Reply `{"type":"Unhandled","id","target","cv"}`. |
@@ -354,6 +354,12 @@ it is loaded, and resolve the layout again after each `patchstate`.
 - Keepalive: once streaming, `POST keepalive` with `{}` every keepalive interval. A body
   containing `SessionNotFound` or `SessionNotActive` ends with `.hostEnded`; other failures are
   ignored.
+- Apple TV Remote Play treats `WarningForBeingIdle` as a warning even on Xbox Default.
+  A timed setting also requests a keepalive on warning and briefly sends left stick X = 4096
+  on slot 0 every 30 seconds of inactivity or on warning. The next input snapshot after 32 ms
+  restores the current controller state. The sender keeps slot 0 available during controller
+  sleep. These reports do not reset the idle timer. See the
+  [Kite input strategy](https://github.com/DRHATL95/kite/blob/38aa32e48a5bf47e23c612b70c22b04730d95846/ui/src/lib/connection/keepalive.ts#L143-L212).
 - Stopping sends `gamepadChanged {n, false}` for every announced slot, closes the channels and the
   peer, then sends `DELETE <session URL>`, ignoring the result (safe to repeat).
 
@@ -361,7 +367,7 @@ it is loaded, and resolve the layout again after each `patchstate`.
 |---|---|
 | The user stops, or the start task is cancelled | `.userStopped` |
 | iPhone and iPad: the app stayed in the background until its time ran out | `.leftApp` |
-| `serverInitiatedDisconnect`, or keepalive `SessionNotFound` / `SessionNotActive` | `.hostEnded` |
+| `serverInitiatedDisconnect` (except the warning above), or keepalive `SessionNotFound` / `SessionNotActive` | `.hostEnded` |
 | The peer reports `failed` while streaming | `.connectionLost` |
 | Any error before streaming | `.failed(<description>)` |
 

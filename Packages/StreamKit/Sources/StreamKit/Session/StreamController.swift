@@ -33,6 +33,10 @@ public actor StreamController {
     private var connectedContinuation: CheckedContinuation<Void, Error>?
     private var isConnected = false
     private var keepAliveInterval: Duration = .seconds(20)
+    private var isSendingKeepAlive = false
+    private var lastIdleKeepAlive: ContinuousClock.Instant?
+    private var streamingSince: ContinuousClock.Instant?
+    private var idleKeepAliveTask: Task<Void, Never>?
     private var statisticsCollector = StatisticsCollector()
     private var startedAt = ContinuousClock.now
 
@@ -70,6 +74,7 @@ public actor StreamController {
 
             try await connect(peerConnection: peerConnection, offer: try await offer)
 
+            streamingSince = .now
             setPhase(.streaming)
 
             startKeepAlive()
@@ -166,6 +171,7 @@ public actor StreamController {
             case .send(let data, let label): peerConnection?.send(data, on: label)
             case .update(let update): updateContinuation.yield(update)
             case .announceGamepad: scheduleGamepadAnnouncement()
+            case .idleWarning: await handleIdleWarning()
             case .end(let reason): await stop(reason: reason)
             case .trace(let text): log.debug("\(text)")
             }
@@ -312,29 +318,62 @@ public actor StreamController {
         }
     }
 
-    private func startKeepAlive() {
-        guard let gssvSession else { return }
+    public nonisolated var keepsDisplayAwake: Bool { inputState.keepsDisplayAwake() }
 
+    private func startKeepAlive() {
+        if case .console = target, let policy = options.consoleIdleKeepAlive {
+            inputState.configureIdle(policy)
+        }
         let interval = keepAliveInterval
         periodicTasks.append(
             Task { [weak self] in
                 while !Task.isCancelled {
                     try? await Task.sleep(for: interval)
 
-                    guard !Task.isCancelled else { return }
-
-                    do {
-                        try await gssvSession.keepAlive()
-                    } catch let error as XboxHTTPError where error.isSessionGone {
-                        await self?.stop(reason: .hostEnded)
-
-                        return
-                    } catch {
-                        continue
-                    }
+                    guard !Task.isCancelled, let self else { return }
+                    await self.sendKeepAlive()
                 }
             }
         )
+    }
+
+    private func handleIdleWarning() async {
+        guard case .console = target, let policy = options.consoleIdleKeepAlive else {
+            await stop(reason: .hostEnded)
+            return
+        }
+        guard let streamingSince, case .streaming = phase else { return }
+        inputState.idleWarning()
+        guard !isSendingKeepAlive else { return }
+
+        let now = ContinuousClock.now
+        let lastActivity = max(streamingSince, inputState.lastGamepadActivity ?? streamingSince)
+        let minimumWarningInterval = Duration.seconds(3)
+        guard policy.allowsKeepAlive(idleFor: lastActivity.duration(to: now)),
+            lastIdleKeepAlive.map({ $0.duration(to: now) >= minimumWarningInterval }) ?? true
+        else { return }
+
+        lastIdleKeepAlive = now
+        log.info("Xbox idle warning: requesting console keepalive")
+        idleKeepAliveTask = Task { [weak self] in
+            guard let self else { return }
+
+            await self.sendKeepAlive()
+        }
+    }
+
+    private func sendKeepAlive() async {
+        guard case .streaming = phase, let gssvSession, !isSendingKeepAlive else { return }
+
+        isSendingKeepAlive = true
+        defer { isSendingKeepAlive = false }
+        do {
+            try await gssvSession.keepAlive()
+        } catch let error as XboxHTTPError where error.isSessionGone {
+            await stop(reason: .hostEnded)
+        } catch {
+            // A transient keepalive failure can be retried on the next pulse.
+        }
     }
 
     private func startStatisticsLoop() {
@@ -372,6 +411,9 @@ public actor StreamController {
         }
 
         periodicTasks.removeAll()
+        inputState.configureIdle(.system)
+        idleKeepAliveTask?.cancel()
+        idleKeepAliveTask = nil
 
         resolveConnection(.failure(CancellationError()))
 

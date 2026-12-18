@@ -43,6 +43,11 @@ public final class SettingsViewModel {
         set { preferences.maxBitrateMbps = newValue }
     }
 
+    public var consoleIdleKeepAlive: ConsoleIdleKeepAlive {
+        get { preferences.consoleIdleKeepAlive }
+        set { preferences.consoleIdleKeepAlive = newValue }
+    }
+
     public var gameLanguage: String {
         get { preferences.gameLanguage }
         set { preferences.gameLanguage = newValue }

@@ -8,8 +8,11 @@
 import StarfoldShared
 import StreamKit
 import SwiftUI
+import UIKit
 
 struct StreamView: View {
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var ownsIdleTimer = false
     @Environment(\.dimensions) private var dimensions
     @Bindable var streamPresenter: StreamPresenter
 
@@ -47,9 +50,31 @@ struct StreamView: View {
             isEnabled in
             controllerHub.routeInput(toGame: isEnabled)
         }
-        .onDisappear { controllerHub.routeInput(toGame: false) }
+        .task(id: scenePhase) {
+            while !Task.isCancelled && scenePhase == .active {
+                updateDisplayLock(streamViewModel?.keepsDisplayAwake == true)
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { updateDisplayLock(false) }
+        }
+        .onDisappear {
+            updateDisplayLock(false)
+            controllerHub.routeInput(toGame: false)
+        }
         .sheet(isPresented: $streamPresenter.isMenuPresented) { menu }
         .sheet(item: presentedDialog) { dialog in dialogSheet(dialog) }
+    }
+
+    private func updateDisplayLock(_ enabled: Bool) {
+        if enabled && !UIApplication.shared.isIdleTimerDisabled {
+            UIApplication.shared.isIdleTimerDisabled = true
+            ownsIdleTimer = true
+        } else if !enabled && ownsIdleTimer {
+            UIApplication.shared.isIdleTimerDisabled = false
+            ownsIdleTimer = false
+        }
     }
 
     private func goBack() {

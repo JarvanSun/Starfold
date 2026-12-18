@@ -186,6 +186,30 @@ struct HostChannelsTests {
     }
 
     @Test
+    func receivedWhenIdleWarningThenAcknowledgesWithoutEndingSession() throws {
+        var channels = makeChannels()
+        let event = try envelope(
+            type: "TransactionStart",
+            target: "/streaming/sessionLifetimeManagement/serverInitiatedDisconnect",
+            content: #"{"reason":"WarningForBeingIdle"}"#
+        )
+
+        let actions = channels.received(event, on: .message, timestamp: 0)
+
+        #expect(actions.count == 2)
+        #expect(actions.last == .idleWarning)
+        let reply = try #require(sentData(in: actions, on: .message).first)
+        #expect(try object(reply)["type"] as? String == "TransactionComplete")
+    }
+
+    @Test
+    func consoleIdleKeepAliveStopsAtSelectedLimit() {
+        #expect(!ConsoleIdleKeepAlive.system.allowsKeepAlive(idleFor: .zero))
+        #expect(ConsoleIdleKeepAlive.fiveMinutes.allowsKeepAlive(idleFor: .seconds(299)))
+        #expect(!ConsoleIdleKeepAlive.fiveMinutes.allowsKeepAlive(idleFor: .seconds(300)))
+    }
+
+    @Test
     func receivedWhenControlChannelSpeaksThenOnlyTracesIt() {
         // Given
         var channels = makeChannels()

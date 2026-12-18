@@ -10,6 +10,7 @@ import StreamKit
 struct StreamSettings: Equatable {
     let choice: QualityChoice
     let maxBitrateMbps: Int
+    let consoleIdleKeepAlive: ConsoleIdleKeepAlive?
 
     var maxBitrateKbps: Int? {
         let kilobitsPerMegabit = 1000
@@ -24,5 +25,14 @@ struct StreamSettings: Equatable {
             case .cloud: preferences.cloudQuality
             }
         maxBitrateMbps = preferences.maxBitrateMbps
+        #if os(tvOS)
+        if case .console = target {
+            consoleIdleKeepAlive = preferences.consoleIdleKeepAlive
+        } else {
+            consoleIdleKeepAlive = nil
+        }
+        #else
+        consoleIdleKeepAlive = nil
+        #endif
     }
 }

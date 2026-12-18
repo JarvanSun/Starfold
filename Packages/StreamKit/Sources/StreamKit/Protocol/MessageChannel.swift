@@ -185,10 +185,11 @@ struct MessageChannel: Sendable {
             [.dialog(messageDialog(id: id, content: object))]
         case .showVirtualKeyboard:
             [.dialog(keyboardDialog(id: id, content: object))]
-        case .serverInitiatedDisconnect where isTransaction:
-            [.reply(transactionComplete(id: id, content: [:])), .serverDisconnect]
         case .serverInitiatedDisconnect:
-            [.serverDisconnect]
+            disconnectEvents(
+                reason: object["reason"] as? String,
+                transactionID: isTransaction ? id : nil
+            )
         case .titleInfo:
             RunningTitle(content: object).map { [.runningTitle($0)] } ?? []
         case .showTouchLayoutV2, .showTouchLayout, .showTitleDefaultTouchLayout,
@@ -207,6 +208,16 @@ struct MessageChannel: Sendable {
             .touchBundleMetadataChanged:
             receiveUnknownMessage(target: target, id: id, isTransaction: isTransaction)
         }
+    }
+
+    private mutating func disconnectEvents(reason: String?, transactionID: String?)
+        -> [MessageChannelEvent]
+    {
+        let event: MessageChannelEvent =
+            reason == "WarningForBeingIdle" ? .serverIdleWarning : .serverDisconnect
+        guard let transactionID else { return [event] }
+
+        return [.reply(transactionComplete(id: transactionID, content: [:])), event]
     }
 
     private mutating func receiveUnknownMessage(target: String, id: String, isTransaction: Bool)
