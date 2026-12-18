@@ -90,7 +90,7 @@ endorsed by Microsoft.
 | Cloud quality | Automatic | All |
 | Cellular quality | 720p | iPhone, iPad with cellular |
 | Maximum bitrate | Automatic | All |
-| Remote Play idle keepalive | Xbox Default | Apple TV |
+| Stay Connected When Idle | Xbox Default | Apple TV |
 | MetalFX upscaling | On | Mac |
 | Smooth 30 FPS games (Experimental) | Off | Supported Macs |
 | Smooth 60 FPS games (Experimental) | Off | Supported Macs |
@@ -111,9 +111,9 @@ endorsed by Microsoft.
   Pass, cloud streams at 1080p, never 1440p.
 - Cellular quality caps both qualities for the whole of a stream that starts on cellular data.
 - Quality and bitrate are fixed per session: changing one mid-stream offers to restart the stream
-  (Mac). Remote Play idle keepalive applies from the next console stream. Every other setting
+  (Mac). Stay Connected When Idle applies from the next console stream. Every other setting
   applies at once; a Buffer switch keeps queued frames.
-- Remote Play idle keepalive holds a console stream for the chosen time after the last controller
+- Stay Connected When Idle (idle keepalive) holds a console stream for the chosen time after the last controller
   input: the screen stays awake during the stream and the left stick gets a brief nudge while
   idle, which a game with a small dead zone may notice. Past that time, or on Xbox Default, the
   Xbox's idle warning ends the stream. Cloud streams are unaffected.
