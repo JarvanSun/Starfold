@@ -13,6 +13,7 @@ import Synchronization
 struct StreamConnectionStub: StreamConnection {
     final class Requests: Sendable {
         let stopReasons = Mutex<[StreamEndReason]>([])
+        let releaseCount = Mutex(0)
         let keyframeCount = Mutex(0)
     }
 
@@ -48,6 +49,14 @@ struct StreamConnectionStub: StreamConnection {
     }
 
     func setGamepad(_ index: UInt8, state: GamepadState?) {}
+
+    var releaseCount: Int {
+        requests.releaseCount.withLock { $0 }
+    }
+
+    func releaseRemoteController() async {
+        requests.releaseCount.withLock { $0 += 1 }
+    }
 
     func pressGuide() async {}
 

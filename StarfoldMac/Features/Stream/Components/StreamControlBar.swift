@@ -24,6 +24,17 @@ struct StreamControlBar: View {
         GlassEffectContainer(spacing: dimensions.spaceSmall) {
             HStack(spacing: dimensions.spaceSmall) {
                 guideButton
+                    .disabled(!streamViewModel.usesRemoteController)
+
+                if case .console = streamViewModel.target {
+                    Button {
+                        streamViewModel.releaseRemoteController()
+                    } label: {
+                        Label("Release Remote Controller", systemImage: "gamecontroller")
+                    }
+                    .disabled(!streamViewModel.usesRemoteController)
+                    .help("Release Remote Controller and save Display Only for future connections")
+                }
 
                 statisticsToggle
 

@@ -14,6 +14,17 @@ import XboxKit
 
 @MainActor
 struct StreamSettingsTests {
+    #if os(macOS)
+    @Test
+    func controllerModeAppliesOnlyToRemotePlay() {
+        let mode = RemoteControllerMode.displayOnly
+        let preferences = makePreferences()
+        preferences.remoteControllerMode = mode
+        #expect(StreamSettings(target: livingRoom, preferences: preferences).controllerMode == mode)
+        #expect(StreamSettings(target: halo, preferences: preferences).controllerMode == .standard)
+    }
+    #endif
+
     @Test
     func initWhenOtherKindsQualityChangesThenStaysEqual() {
         // Given

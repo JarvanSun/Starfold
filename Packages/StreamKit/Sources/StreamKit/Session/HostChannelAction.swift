@@ -11,7 +11,9 @@ enum HostChannelAction: Equatable, Sendable {
     case send(Data, on: DataChannelLabel)
     case update(StreamUpdate)
     case announceGamepad
+    case startMetadataOnly
     case idleWarning
+    case sessionKeepAlive
     case end(StreamEndReason)
     case trace(String)
 }

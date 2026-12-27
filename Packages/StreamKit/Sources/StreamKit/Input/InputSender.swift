@@ -7,8 +7,10 @@
 
 import Foundation
 import QuartzCore
+import os
 
 final class InputSender: @unchecked Sendable {
+    private let log = Logger(category: .stream)
     private let inputState: InputState
     private let clockOrigin: CFTimeInterval
     private let condition = NSCondition()
@@ -98,6 +100,20 @@ final class InputSender: @unchecked Sendable {
         }
     }
 
+    // Use the same sequence and lock as the frame timing reports.
+    func sendNeutralReport(send: (Data) -> Bool) -> Bool {
+        sendLock.withLock {
+            let timestamp = (CACurrentMediaTime() - clockOrigin) * 1000
+            guard announcedPads.contains(0),
+                let packet = InputReport(gamepads: [(0, GamepadState())])
+                    .encoded(sequence: sequenceNumber, timestamp: timestamp),
+                send(packet)
+            else { return false }
+            sequenceNumber &+= 1
+            return true
+        }
+    }
+
     private func announce(_ addedPads: [UInt8], on peerConnection: PeerConnection) {
         for index in addedPads where !announcedPads.contains(index) {
             peerConnection.send(
@@ -105,6 +121,7 @@ final class InputSender: @unchecked Sendable {
                 on: .control
             )
 
+            log.debug("Register gamepad \(index)")
             announcedPads.insert(index)
         }
     }
@@ -116,7 +133,17 @@ final class InputSender: @unchecked Sendable {
                 on: .control
             )
 
+            log.debug("Remove gamepad \(index)")
             announcedPads.remove(index)
+        }
+    }
+
+    // Serialize release with the entire send cycle, including dynamic announcements.
+    func releaseGamepads() -> Set<UInt8> {
+        sendLock.withLock {
+            inputState.disableGamepads()
+            defer { announcedPads.removeAll() }
+            return announcedPads
         }
     }
 

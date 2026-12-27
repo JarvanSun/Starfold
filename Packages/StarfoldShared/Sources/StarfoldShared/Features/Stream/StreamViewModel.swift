@@ -266,7 +266,8 @@ public final class StreamViewModel {
             gameLocale: preferences.effectiveGameLanguage,
             clientAppInstallID: preferences.clientAppInstallID,
             touchCapabilities: streamDependencies.touchPlatform?.capabilities,
-            idleKeepAliveLimit: settings.idleKeepAliveLimit
+            idleKeepAliveLimit: settings.idleKeepAliveLimit,
+            controllerMode: settings.controllerMode
         )
 
         startedAt = .now
@@ -549,6 +550,19 @@ public final class StreamViewModel {
         releaseKeyboard()
     }
 
+    public var usesRemoteController: Bool {
+        startedSettings?.controllerMode == .standard
+    }
+
+    public func releaseRemoteController() {
+        guard case .console = target, isStreaming, usesRemoteController, let streamConnection else {
+            return
+        }
+        preferences.remoteControllerMode = .displayOnly
+        startedSettings?.controllerMode = .displayOnly
+        Task { await streamConnection.releaseRemoteController() }
+    }
+
     public func openGuide() {
         guard let streamConnection else { return }
 
@@ -574,7 +588,7 @@ public final class StreamViewModel {
 
     @discardableResult
     public func handleKey(_ keyCode: UInt16, isDown: Bool) -> Bool {
-        guard preferences.isKeyboardControllerEnabled, isStreaming else { return false }
+        guard usesRemoteController, preferences.isKeyboardControllerEnabled, isStreaming else { return false }
         guard isAcceptingKeyboard else {
             releaseKeyboard()
             return false

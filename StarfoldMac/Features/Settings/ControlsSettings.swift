@@ -6,15 +6,23 @@
 //
 
 import StarfoldShared
+import StreamKit
 import SwiftUI
 
 struct ControlsSettings: View {
     @Environment(\.dimensions) private var dimensions
 
-    let settingsViewModel: SettingsViewModel
+    @Bindable var settingsViewModel: SettingsViewModel
 
     var body: some View {
         Form {
+            Section("Remote Play") {
+                Picker("Controller mode", selection: $settingsViewModel.remoteControllerMode) {
+                    Text("Standard").tag(RemoteControllerMode.standard)
+                    Text("Display Only").tag(RemoteControllerMode.displayOnly)
+                }
+            }
+
             ControllerSettingsSection(settingsViewModel: settingsViewModel)
 
             KeyboardSettingsSection(settingsViewModel: settingsViewModel)

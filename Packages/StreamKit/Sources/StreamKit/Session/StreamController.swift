@@ -26,7 +26,11 @@ public actor StreamController {
     private var gssvSession: GSSVSession?
     private var peerConnection: PeerConnection?
     private var hostChannels: HostChannels
+    private var neutralReportsFinished = false
     private var phase: StreamPhase = .provisioning
+    #if os(macOS)
+    private var sleepPrevention: StreamSleepPrevention?
+    #endif
     private var periodicTasks: [Task<Void, Never>] = []
     private var eventTask: Task<Void, Never>?
     private var candidateGathering = CandidateGathering()
@@ -45,6 +49,8 @@ public actor StreamController {
     ) {
         self.gssvClient = gssvClient
         self.target = target
+        var options = options
+        if case .cloud = target { options.controllerMode = .standard }
         self.options = options
         self.transferToken = transferToken
         hostChannels = HostChannels(options: options)
@@ -71,7 +77,10 @@ public actor StreamController {
 
             try await connect(peerConnection: peerConnection, offer: try await offer)
 
+            // The session can end while the connection waits for its keepalive interval.
+            guard self.peerConnection === peerConnection else { return }
             setPhase(.streaming)
+            releaseIfReady()
 
             startKeepAlive()
 
@@ -139,7 +148,7 @@ public actor StreamController {
     }
 
     private func handleConnectionState(_ state: PeerConnectionState) async {
-        log.info("Peer connection \(state.rawValue)")
+        log.info("Peer connection \(state.rawValue, privacy: .public)")
 
         switch state {
         case .connected:
@@ -166,8 +175,14 @@ public actor StreamController {
             switch action {
             case .send(let data, let label): peerConnection?.send(data, on: label)
             case .update(let update): updateContinuation.yield(update)
-            case .announceGamepad: scheduleGamepadAnnouncement()
+            case .startMetadataOnly: startMetadataOnly()
+            case .announceGamepad:
+                log.debug("Reset gamepad 0 before registration")
+                scheduleGamepadAnnouncement()
             case .idleWarning: await handleIdleWarning()
+            case .sessionKeepAlive:
+                log.notice("Xbox idle warning. Requesting a session keepalive without gamepad input.")
+                Task { [weak self] in await self?.sendKeepAlive() }
             case .end(let reason): await stop(reason: reason)
             case .trace(let text): log.debug("\(text)")
             }
@@ -189,11 +204,63 @@ public actor StreamController {
     private func announceFirstGamepad() {
         guard let peerConnection else { return }
 
+        guard !hostChannels.gamepadsReleased else {
+            startMetadataOnly()
+            return
+        }
+
+        log.debug("Register gamepad 0")
         peerConnection.send(
             ControlMessage.gamepadChanged(index: 0, isAdded: true).json,
             on: .control
         )
+        if options.controllerMode == .displayOnly {
+            inputState.disableGamepads()
+        }
         inputSender.start(peerConnection: peerConnection, announcedPads: [0])
+        log.debug("Input active, mode \(self.options.controllerMode.rawValue, privacy: .public)")
+        if options.controllerMode == .displayOnly {
+            periodicTasks.append(Task { [weak self] in
+                for _ in 0..<2 {
+                    await self?.sendNeutralReport()
+                    do { try await Task.sleep(for: .milliseconds(500)) } catch { return }
+                }
+                await self?.finishNeutralReports()
+            })
+        }
+    }
+
+    private func finishNeutralReports() {
+        neutralReportsFinished = true
+        releaseIfReady()
+    }
+
+    private func sendNeutralReport() {
+        guard let peerConnection, !hostChannels.gamepadsReleased else { return }
+        let sent = inputSender.sendNeutralReport { peerConnection.send($0, on: .input) }
+        if sent {
+            log.notice("Sent neutral report for gamepad 0")
+        } else {
+            log.error("Failed to send neutral report for gamepad 0")
+        }
+    }
+
+    private func startMetadataOnly() {
+        guard let peerConnection else { return }
+        inputState.disableGamepads()
+        inputSender.start(peerConnection: peerConnection, announcedPads: [])
+    }
+
+    private func releaseIfReady() {
+        guard options.controllerMode == .displayOnly, neutralReportsFinished else { return }
+        releaseRemoteController()
+    }
+
+    public func releaseRemoteController() {
+        guard case .console = target, case .streaming = phase, !hostChannels.gamepadsReleased else { return }
+        hostChannels.gamepadsReleased = true
+        removeAnnouncedPads(inputSender.releaseGamepads())
+        log.notice("Gamepad input disabled, frame metadata remains active")
     }
 
     private func mark(_ stage: StaticString) {
@@ -239,6 +306,9 @@ public actor StreamController {
         guard self.phase != phase else { return }
 
         self.phase = phase
+        #if os(macOS)
+        sleepPrevention = phase == .streaming ? StreamSleepPrevention() : nil
+        #endif
 
         updateContinuation.yield(.phase(phase))
     }
@@ -318,6 +388,7 @@ public actor StreamController {
         inputState.startIdleKeepAlive(limit: options.idleKeepAliveLimit)
 
         let interval = keepAliveInterval
+        log.notice("Session keepalive interval \(interval.components.seconds) s, mode \(self.options.controllerMode.rawValue, privacy: .public)")
         periodicTasks.append(
             Task { [weak self] in
                 while !Task.isCancelled {
@@ -348,10 +419,12 @@ public actor StreamController {
         defer { isSendingKeepAlive = false }
         do {
             try await gssvSession.keepAlive()
+            log.info("Session keepalive succeeded")
         } catch let error as XboxHTTPError where error.isSessionGone {
+            log.notice("Session keepalive returned an inactive session. HTTP \(error.statusCode)")
             await stop(reason: .hostEnded)
         } catch {
-            log.debug("Keepalive failed: \(String(describing: error))")
+            log.error("Session keepalive failed with code \((error as NSError).code)")
         }
     }
 
@@ -383,6 +456,9 @@ public actor StreamController {
     public func stop(reason: StreamEndReason) async {
         if case .ended = phase { return }
 
+        if reason == .hostEnded {
+            log.notice("Session ended by host after \(Int(self.currentTimestamp / 1000)) s")
+        }
         setPhase(.ended(reason))
 
         for task in periodicTasks {
@@ -414,6 +490,7 @@ public actor StreamController {
         guard let peerConnection else { return }
 
         for index in announcedPads.sorted() {
+            log.debug("Remove gamepad \(index)")
             peerConnection.send(
                 ControlMessage.gamepadChanged(index: Int(index), isAdded: false).json,
                 on: .control

@@ -13,6 +13,31 @@ import XboxKit
 
 struct HostChannelsTests {
     @Test
+    func manualReleaseBeforeHandshakeStartsOnlyFrameReports() throws {
+        var channels = makeChannels(opening: [.control])
+        channels.gamepadsReleased = true
+        let ack = try envelope(type: "HandshakeAck")
+        let actions = channels.received(ack, on: .message, timestamp: 0)
+        #expect(sentData(in: actions, on: .control) == [ControlMessage.authorizationRequest.json])
+        #expect(sentData(in: actions, on: .message).count == 6)
+        let input = channels.opened(.input, timestamp: 1)
+        #expect(labels(of: input) == [.input])
+        #expect(input.last == .startMetadataOnly)
+        #expect(channels.opened(.input, timestamp: 2).isEmpty)
+        #expect(channels.received(ack, on: .message, timestamp: 3).isEmpty)
+    }
+
+    @Test
+    func displayOnlyKeepsInitialHandshake() throws {
+        var channels = makeChannels(controllerMode: .displayOnly, opening: [.control, .input])
+        let actions = channels.received(try envelope(type: "HandshakeAck"), on: .message, timestamp: 0)
+        #expect(actions.suffix(2) == [
+            .send(ControlMessage.gamepadChanged(index: 0, isAdded: false).json, on: .control),
+            .announceGamepad,
+        ])
+    }
+
+    @Test
     func openedWhenMessageChannelOpensThenSendsHandshake() throws {
         // Given
         var channels = makeChannels()
@@ -186,6 +211,32 @@ struct HostChannelsTests {
     }
 
     @Test
+    func repeatedIdleWarningsRequestOnlySessionKeepAlive() throws {
+        var channels = makeChannels(controllerMode: .displayOnly)
+        for time in [90.0, 180.0] {
+            let actions = channels.received(try idleWarning(), on: .message, timestamp: time)
+            let reply = try #require(sentData(in: actions, on: .message).first)
+            #expect(try object(reply)["type"] as? String == "TransactionComplete")
+            #expect(actions == [.send(reply, on: .message), .sessionKeepAlive])
+        }
+
+        let disconnect = try envelope(
+            type: "Message",
+            target: "/streaming/sessionLifetimeManagement/serverInitiatedDisconnect",
+            content: #"{"reason":"DisconnectedForBeingIdle"}"#
+        )
+        #expect(channels.received(disconnect, on: .message, timestamp: 200) == [.end(.hostEnded)])
+    }
+
+    @Test
+    func manualReleaseChangesIdleHandlingForThisConnection() throws {
+        var channels = makeChannels()
+        channels.gamepadsReleased = true
+        let actions = channels.received(try idleWarning(), on: .message, timestamp: 90)
+        #expect(actions.last == .sessionKeepAlive)
+    }
+
+    @Test
     func receivedWhenIdleWarningWithIdleKeepAliveThenAcknowledgesWithoutEndingTheStream() throws {
         // Given
         var channels = makeChannels(idleKeepAliveLimit: .seconds(300))
@@ -322,6 +373,7 @@ private extension HostChannelsTests {
         isResolutionFixed: Bool = false,
         touchCapabilities: TouchCapabilities? = nil,
         idleKeepAliveLimit: Duration? = nil,
+        controllerMode: RemoteControllerMode = .standard,
         opening labels: [DataChannelLabel] = []
     ) -> HostChannels {
         var channels = HostChannels(
@@ -330,7 +382,8 @@ private extension HostChannelsTests {
                 isResolutionFixed: isResolutionFixed,
                 clientAppInstallID: UUID(),
                 touchCapabilities: touchCapabilities,
-                idleKeepAliveLimit: idleKeepAliveLimit
+                idleKeepAliveLimit: idleKeepAliveLimit,
+                controllerMode: controllerMode
             ),
             messageChannel: .init(correlationBase: "abc")
         )

@@ -26,6 +26,7 @@ struct PreviewStreamConnection: StreamConnection {
 
     func setGamepad(_ index: UInt8, state: GamepadState?) {}
 
+    func releaseRemoteController() async {}
     func pressGuide() async {}
 
     func requestKeyframe() async {}

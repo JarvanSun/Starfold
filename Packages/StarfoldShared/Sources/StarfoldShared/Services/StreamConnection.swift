@@ -13,6 +13,7 @@ public nonisolated protocol StreamConnection: Sendable {
     func start(sink: VideoFrameReceiving) async
     func stop(reason: StreamEndReason) async
     func setGamepad(_ index: UInt8, state: GamepadState?)
+    func releaseRemoteController() async
     func pressGuide() async
     func requestKeyframe() async
     func answerDialog(id: String, buttonIndex: Int) async

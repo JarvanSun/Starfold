@@ -8,7 +8,13 @@
 import Foundation
 import XboxKit
 
+public enum RemoteControllerMode: String, Sendable {
+    case standard
+    case displayOnly
+}
+
 public struct StreamOptions: Sendable, Equatable {
+    var controllerMode: RemoteControllerMode
     var quality: StreamQuality
     var isResolutionFixed: Bool
     var maxBitrateKbps: Int?
@@ -26,8 +32,10 @@ public struct StreamOptions: Sendable, Equatable {
         stunServers: [String] = ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"],
         clientAppInstallID: UUID,
         touchCapabilities: TouchCapabilities? = nil,
-        idleKeepAliveLimit: Duration? = nil
+        idleKeepAliveLimit: Duration? = nil,
+        controllerMode: RemoteControllerMode = .standard
     ) {
+        self.controllerMode = controllerMode
         self.quality = quality
         self.isResolutionFixed = isResolutionFixed
         self.maxBitrateKbps = maxBitrateKbps

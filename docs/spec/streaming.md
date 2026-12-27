@@ -217,6 +217,23 @@ Start-up:
 3. 500 ms later → `gamepadChanged {0, true}`, then input starts with slot 0 announced. The host
    shows a controller only after this pair.
 
+On macOS, **Settings → Controls → Remote Play** sets the controller mode for the next connection.
+Cloud Gaming always uses Standard.
+
+- **Standard** uses the sequence above.
+- **Display Only** registers slot 0 and sends two neutral reports 500 ms apart.
+  After one second, when the session is streaming, the client sends `gamepadChanged {0, false}`.
+  Each new session repeats this sequence.
+- **Release Remote Controller** removes all registered slots and cancels pending registration.
+  It saves Display Only for subsequent connections.
+
+Display Only and manual release keep frame reports and session keepalives active.
+They block local gamepad input, Guide pulses and simulated idle input.
+Starfold acknowledges each `WarningForBeingIdle` and requests an immediate session keepalive.
+
+During streaming, Starfold prevents idle display and system sleep on macOS.
+When the stream ends, macOS resumes its normal sleep policy.
+
 | Control message | Fields |
 |---|---|
 | `authorizationRequest` | `accessKey: "4BDB3609-C1F1-4195-9B37-FEFF45DA8B8E"` (constant) |
@@ -243,7 +260,7 @@ Message envelope: `type`, `id` (lowercase UUID; replies reuse the id they answer
 |---|---|
 | `/streaming/systemUi/messages/ShowMessageDialog` | `TitleText`, `ContentText`, non-empty `CommandLabel1…3`, `DefaultIndex`, `CancelIndex`. Reply `TransactionComplete` with `{"Result": <0-based button index>}`. |
 | `/streaming/systemUi/messages/ShowVirtualKeyboard` | `TitleText`, `DescriptionText`, `DefaultText`, `MaxLength`. Reply `TransactionComplete` with `{"Text": …}`, or `ReceiverCancel` on cancel. |
-| `/streaming/sessionLifetimeManagement/serverInitiatedDisconnect` | Reply `TransactionComplete` with `{}` if a transaction, then stop with `.hostEnded`, unless idle keepalive answers a `WarningForBeingIdle` (below). |
+| `/streaming/sessionLifetimeManagement/serverInitiatedDisconnect` | Reply `TransactionComplete` with `{}` if a transaction, then stop with `.hostEnded`, unless the client answers a `WarningForBeingIdle` (below). |
 | `/streaming/properties/titleinfo` | `titleid` (a hex string kept as sent; a number becomes uppercase hex) and `focus` (true when absent), keys matched in any case. No reply. Ignored without a title id. |
 | `/streaming/touchcontrols/…` | The five targets in [Touch](#touch-iphone-ipad). Any other target here: `ReceiverCancel` for a transaction, else ignored. |
 | anything else | Reply `{"type":"Unhandled","id","target","cv"}`. |
@@ -365,7 +382,7 @@ it is loaded, and resolve the layout again after each `patchstate`.
 |---|---|
 | The user stops, or the start task is cancelled | `.userStopped` |
 | iPhone and iPad: the app stayed in the background until its time ran out | `.leftApp` |
-| `serverInitiatedDisconnect` (unless idle keepalive answers it), or keepalive `SessionNotFound` / `SessionNotActive` | `.hostEnded` |
+| `serverInitiatedDisconnect` (unless the client answers an idle warning), or keepalive `SessionNotFound` / `SessionNotActive` | `.hostEnded` |
 | The peer reports `failed` while streaming | `.connectionLost` |
 | Any error before streaming | `.failed(<description>)` |
 
