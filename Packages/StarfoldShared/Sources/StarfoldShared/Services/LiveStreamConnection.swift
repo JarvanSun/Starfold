@@ -32,6 +32,10 @@ struct LiveStreamConnection: StreamConnection {
         streamController.setGamepad(index, state: state)
     }
 
+    func releaseRemoteController() async {
+        await streamController.releaseRemoteController()
+    }
+
     func pressGuide() async {
         await streamController.pressGuide()
     }

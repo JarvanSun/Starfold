@@ -43,6 +43,11 @@ public final class SettingsViewModel {
         set { preferences.maxBitrateMbps = newValue }
     }
 
+    public var remoteControllerMode: RemoteControllerMode {
+        get { preferences.remoteControllerMode }
+        set { preferences.remoteControllerMode = newValue }
+    }
+
     public var consoleIdleKeepAlive: ConsoleIdleKeepAlive {
         get { preferences.consoleIdleKeepAlive }
         set { preferences.consoleIdleKeepAlive = newValue }

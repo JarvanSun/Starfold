@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import os
 
 struct MessageChannel: Sendable {
     private let correlationBase: String
@@ -213,6 +214,8 @@ struct MessageChannel: Sendable {
     private mutating func disconnectEvents(reason: String?, transactionID: String?)
         -> [MessageChannelEvent]
     {
+        let log = Logger(category: .stream)
+        log.notice("Xbox serverInitiatedDisconnect reason \(reason ?? "unspecified", privacy: .public)")
         let event: MessageChannelEvent =
             reason == "WarningForBeingIdle" ? .serverIdleWarning : .serverDisconnect
         guard let transactionID else { return [event] }

@@ -9,6 +9,7 @@ import Foundation
 
 struct HostChannels {
     private let options: StreamOptions
+    var gamepadsReleased = false
 
     private var messageChannel: MessageChannel
     private var hasStartedHandshake = false
@@ -54,6 +55,8 @@ struct HostChannels {
     private func firstGamepadIfReady() -> [HostChannelAction] {
         guard openChannels.isSuperset(of: [.control, .input]) else { return [] }
 
+        if gamepadsReleased { return [.startMetadataOnly] }
+
         return [
             .send(ControlMessage.gamepadChanged(index: 0, isAdded: false).json, on: .control),
             .announceGamepad,
@@ -95,7 +98,12 @@ struct HostChannels {
         case .dialogCancelled(let id): [.update(.dialogDismissed(id: id))]
         case .serverDisconnect: [.end(.hostEnded)]
         case .serverIdleWarning:
-            options.idleKeepAliveLimit == nil ? [.end(.hostEnded)] : [.idleWarning]
+            // A controller connected to the console cannot reset the client's idle timer.
+            if gamepadsReleased || options.controllerMode == .displayOnly {
+                [.sessionKeepAlive]
+            } else {
+                options.idleKeepAliveLimit == nil ? [.end(.hostEnded)] : [.idleWarning]
+            }
         case .touchControls(let command): [.update(.touchControls(command))]
         case .runningTitle(let title): [.update(.runningTitle(title))]
         }

@@ -12,6 +12,38 @@ import Testing
 
 struct InputStateTests {
     @Test
+    func cannotSendNeutralReportsWithoutRegistration() {
+        let sender = InputSender(inputState: InputState(), clockOrigin: 0)
+        let sent = sender.sendNeutralReport { _ in
+            Issue.record("Unexpected neutral report")
+            return true
+        }
+        #expect(!sent)
+    }
+
+    @Test
+    func releaseSuppressesAllPadsButPreservesFrameReports() throws {
+        let state = InputState()
+        let start = ContinuousClock.now
+        state.startIdleKeepAlive(limit: .seconds(300), at: start)
+        state.setGamepad(1, state: GamepadState())
+        state.drain(now: 0)
+        state.setGamepad(1, state: nil)
+        state.recordFrame(rtpTimestamp: 42, at: 1)
+        state.disableGamepads()
+        state.pulse(.nexus, on: 0, duration: 10)
+        state.setGamepad(2, state: GamepadState())
+        let snapshot = state.drain(now: 31_000, at: start + .seconds(31))
+        #expect(snapshot.addedPads.isEmpty)
+        #expect(snapshot.removedPads.isEmpty)
+        #expect(snapshot.report.gamepads.isEmpty)
+        let bytes = try #require(snapshot.report.encoded(sequence: 1, timestamp: 31_000))
+        #expect(bytes[0] == 1)
+        #expect(bytes[14] == 1)
+        #expect(state.drain(now: 32_000).report.encoded(sequence: 2, timestamp: 32_000) == nil)
+    }
+
+    @Test
     func drainWhenTheControllerSleepsDuringIdleKeepAliveThenKeepsSlotZeroUntilTheLimit() {
         // Given
         let state = InputState()

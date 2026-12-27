@@ -8,6 +8,7 @@
 import StreamKit
 
 struct StreamSettings: Equatable {
+    var controllerMode: RemoteControllerMode = .standard
     let choice: QualityChoice
     let maxBitrateMbps: Int
     let idleKeepAliveLimit: Duration?
@@ -19,6 +20,9 @@ struct StreamSettings: Equatable {
     }
 
     init(target: StreamTarget, preferences: Preferences) {
+        #if os(macOS)
+        if case .console = target { controllerMode = preferences.remoteControllerMode }
+        #endif
         choice =
             switch target {
             case .console: preferences.consoleQuality

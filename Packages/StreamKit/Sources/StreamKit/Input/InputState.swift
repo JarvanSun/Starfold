@@ -19,6 +19,7 @@ final class InputState: @unchecked Sendable {
     private let clockOrigin = CACurrentMediaTime()
     private let heartbeatMs: Double
 
+    private var gamepadsEnabled = true
     private var gamepadStates: [UInt8: GamepadState] = [:]
     private var latchedButtons: [UInt8: GamepadButtons] = [:]
     private var lastSent: [UInt8: (state: GamepadState, at: Double)] = [:]
@@ -44,8 +45,20 @@ final class InputState: @unchecked Sendable {
         lock.withLock { onChange = handler }
     }
 
+    func disableGamepads() {
+        lock.withLock {
+            gamepadsEnabled = false
+            gamepadStates.removeAll()
+            latchedButtons.removeAll()
+            pulses.removeAll()
+            knownPads.removeAll()
+            lastSent.removeAll()
+        }
+    }
+
     func setGamepad(_ index: UInt8, state: GamepadState?, at time: ContinuousClock.Instant = .now) {
         update {
+            guard gamepadsEnabled else { return false }
             let previous = gamepadStates[index]
             let hasChanged = previous != state
 
@@ -72,6 +85,7 @@ final class InputState: @unchecked Sendable {
     func pulse(_ button: GamepadButton, on index: UInt8, duration: TimeInterval) {
         let until = (CACurrentMediaTime() - clockOrigin) * 1000 + duration * 1000
         update {
+            guard gamepadsEnabled else { return false }
             pulses.append(.init(button: button, index: index, until: until))
 
             return true
@@ -103,6 +117,10 @@ final class InputState: @unchecked Sendable {
     func drain(now: Double, at time: ContinuousClock.Instant = .now) -> InputSnapshot {
         lock.withLock {
             var snapshot = InputSnapshot()
+            snapshot.report.frames = frameTimings
+            frameTimings.removeAll(keepingCapacity: true)
+            guard gamepadsEnabled else { return snapshot }
+
             var effective = effectivePads()
             idleKeepAlive.apply(to: &effective, at: time)
             let current = Set(effective.keys)
@@ -116,9 +134,6 @@ final class InputState: @unchecked Sendable {
 
             snapshot.report.gamepads = gamepadsToSend(effective, now: now)
             snapshot.report.gamepads += snapshot.removedPads.map { ($0, GamepadState()) }
-            snapshot.report.frames = frameTimings
-            frameTimings.removeAll(keepingCapacity: true)
-
             return snapshot
         }
     }

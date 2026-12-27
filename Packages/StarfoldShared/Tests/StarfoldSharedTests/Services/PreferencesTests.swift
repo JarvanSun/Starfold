@@ -15,6 +15,14 @@ import XboxKit
 @MainActor
 struct PreferencesTests {
     @Test
+    func migratesRegisterThenReleaseToDisplayOnly() {
+        let defaults = UserDefaults.dummyEmpty
+        defaults.set("registerThenRelease", forKey: "remoteControllerMode")
+        #expect(Preferences(defaults: defaults).remoteControllerMode == .displayOnly)
+        #expect(defaults.string(forKey: "remoteControllerMode") == "displayOnly")
+    }
+
+    @Test
     func initWhenNothingIsStoredThenUsesFactorySettings() {
         // Given / When
         let preferences = Preferences(defaults: .dummyEmpty)
@@ -24,6 +32,7 @@ struct PreferencesTests {
         #expect(preferences.cloudQuality == .automatic)
         #expect(preferences.cellularQuality == .fixed(.standard))
         #expect(preferences.maxBitrateMbps == 0)
+        #expect(preferences.remoteControllerMode == .standard)
         #expect(preferences.consoleIdleKeepAlive == .off)
         #expect(preferences.isUpscalingEnabled)
         #expect(!preferences.isFrameGenerationEnabled)
@@ -63,6 +72,7 @@ struct PreferencesTests {
         preferences.cloudQuality = .fixed(.standard)
         preferences.cellularQuality = .automatic
         preferences.maxBitrateMbps = 40
+        preferences.remoteControllerMode = .displayOnly
         preferences.consoleIdleKeepAlive = .thirtyMinutes
         preferences.isUpscalingEnabled = false
         preferences.isFrameGenerationEnabled = true
@@ -91,6 +101,7 @@ struct PreferencesTests {
         #expect(relaunched.cloudQuality == .fixed(.standard))
         #expect(relaunched.cellularQuality == .automatic)
         #expect(relaunched.maxBitrateMbps == 40)
+        #expect(relaunched.remoteControllerMode == .displayOnly)
         #expect(relaunched.consoleIdleKeepAlive == .thirtyMinutes)
         #expect(!relaunched.isUpscalingEnabled)
         #expect(relaunched.isFrameGenerationEnabled)

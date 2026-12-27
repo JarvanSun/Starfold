@@ -24,6 +24,9 @@ public final class Preferences {
     var maxBitrateMbps: Int {
         didSet { defaults.set(maxBitrateMbps, for: .maxBitrate) }
     }
+    var remoteControllerMode: RemoteControllerMode {
+        didSet { defaults.set(remoteControllerMode.rawValue, for: .remoteControllerMode) }
+    }
     var consoleIdleKeepAlive: ConsoleIdleKeepAlive {
         didSet { defaults.set(consoleIdleKeepAlive.rawValue, for: .consoleIdleKeepAlive) }
     }
@@ -134,6 +137,12 @@ public final class Preferences {
             defaults.string(for: .cellularQuality).map(QualityChoice.init(storageValue:))
             ?? factorySettings.cellularQuality
         maxBitrateMbps = defaults.object(for: .maxBitrate) ?? factorySettings.maxBitrateMbps
+        if defaults.string(for: .remoteControllerMode) == "registerThenRelease" {
+            defaults.set(RemoteControllerMode.displayOnly.rawValue, for: .remoteControllerMode)
+        }
+        remoteControllerMode =
+            defaults.string(for: .remoteControllerMode).flatMap(RemoteControllerMode.init(rawValue:))
+            ?? .standard
         let storedIdleMinutes: Int? = defaults.object(for: .consoleIdleKeepAlive)
         consoleIdleKeepAlive =
             storedIdleMinutes.flatMap(ConsoleIdleKeepAlive.init(rawValue:))
@@ -220,6 +229,7 @@ private enum PreferenceKey: String {
     case cloudQuality
     case cellularQuality
     case maxBitrate
+    case remoteControllerMode
     case consoleIdleKeepAlive
     case upscaling
     case frameGeneration

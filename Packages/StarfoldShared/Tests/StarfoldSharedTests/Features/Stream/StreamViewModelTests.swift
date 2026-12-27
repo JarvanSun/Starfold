@@ -25,6 +25,28 @@ struct StreamViewModelTests {
         )
     )
 
+    #if os(macOS)
+    @Test
+    func releaseKeepsStreamOpenAndDisablesGamepadsOnReconnect() async {
+        let preferences = Preferences(defaults: .dummyEmpty)
+        let service = StreamServiceStub()
+        service.updates = [.phase(.streaming)]
+        let stream = makeStream(service: service, preferences: preferences)
+        stream.start()
+        #expect(await Eventually().holds { stream.isStreaming })
+
+        stream.releaseRemoteController()
+        stream.releaseRemoteController()
+
+        #expect(await Eventually().holds { service.connection?.releaseCount == 1 })
+        #expect(service.connection?.stopReasons.isEmpty == true)
+        #expect(stream.isStreaming)
+        #expect(!stream.needsRestartForSettings)
+        let next = await makeStreamingStream(preferences: preferences)
+        #expect(next.startedSettings?.controllerMode == .displayOnly)
+    }
+    #endif
+
     @Test
     func startThenShowsThePhasesTheConnectionReports() async {
         // Given
